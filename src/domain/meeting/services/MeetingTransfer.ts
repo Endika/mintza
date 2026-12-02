@@ -156,10 +156,17 @@ const readMeeting = (raw: Json): ImportedMeeting => {
       cost: Money.zero(),
       starred: bool(raw['starred']),
       tags: list(raw['tags']).map(text),
-      totalPausedMs: 0,
+      totalPausedMs: pausedOf(startedAt, endedAt, raw['durationMs']),
     },
   };
 };
+
+/** The export keeps the wall-clock span and the time actually recorded: the gap was paused. */
+const pausedOf = (startedAt: Date, endedAt: Date, durationMs: unknown): number =>
+  isDuration(durationMs) ? Math.max(0, endedAt.getTime() - startedAt.getTime() - durationMs) : 0;
+
+const isDuration = (value: unknown): value is number =>
+  Number.isFinite(value) && (value as number) >= 0;
 
 /** A file without `endedAt` must not import as a meeting that is still running. */
 const inferEnd = (
@@ -167,10 +174,7 @@ const inferEnd = (
   durationMs: unknown,
   segments: readonly TranscriptSegment[],
 ): Date => {
-  const length =
-    Number.isFinite(durationMs) && (durationMs as number) >= 0
-      ? (durationMs as number)
-      : Math.max(0, ...segments.map((s) => s.endMs));
+  const length = isDuration(durationMs) ? durationMs : Math.max(0, ...segments.map((s) => s.endMs));
   return new Date(startedAt.getTime() + length);
 };
 

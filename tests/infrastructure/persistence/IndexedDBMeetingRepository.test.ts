@@ -397,6 +397,7 @@ describe('IndexedDBMeetingRepository', () => {
           language: 'en',
           startedAt: '2026-05-21T10:00:00.000Z',
           endedAt: '2026-05-21T10:30:00.000Z',
+          pausedMs: 5 * 60_000,
           segments: [
             {
               id: 's1',
@@ -477,6 +478,7 @@ describe('IndexedDBMeetingRepository', () => {
       ]);
       expect(m.startedAt).toEqual(new Date('2026-05-21T10:00:00Z'));
       expect(m.endedAt).toEqual(new Date('2026-05-21T10:30:00Z'));
+      expect(m.durationMs).toBe(25 * 60_000);
       expect(m.importedAt).toEqual(new Date('2026-06-01T08:00:00Z'));
       expect(m.temperature?.value).toBe(0.5);
       expect(m.cost.microUsd).toBe(1_500_000);
@@ -533,6 +535,19 @@ describe('IndexedDBMeetingRepository', () => {
       expect([...loaded.value.summaries.keys()]).toEqual(['decisions']);
     });
 
+    it('counts no pause in a record saved before pauses were kept', async () => {
+      const factory = new IDBFactory();
+      repo = new IndexedDBMeetingRepository(factory);
+      await repo.list();
+      const id = '0b5c2f1e-7a3d-4c8e-9f21-6d4b8a1c3e57';
+      await putRaw(factory, { ...storedRecord(id), endedAt: '2026-01-10T09:30:00.000Z' });
+
+      const loaded = await repo.findById(MeetingId.restore(id));
+      const listed = await repo.list();
+      expect(loaded.ok && loaded.value?.durationMs).toBe(30 * 60_000);
+      expect(listed.ok && listed.value[0]?.durationMs).toBe(30 * 60_000);
+    });
+
     it('fails to load a record it cannot read, without touching the others', async () => {
       const factory = new IDBFactory();
       repo = new IndexedDBMeetingRepository(factory);
@@ -561,7 +576,7 @@ describe('IndexedDBMeetingRepository', () => {
         id: newer.id,
         title: 'Weekly',
         startedAt: new Date('2026-05-21T10:00:00Z'),
-        durationMs: 30 * 60_000,
+        durationMs: 25 * 60_000,
         templateKind: 'work',
         starred: true,
         imported: true,
@@ -704,5 +719,5 @@ const fullMeeting = (): Meeting =>
     starred: true,
     tags: ['q3', 'planning'],
     importedAt: new Date('2026-06-01T08:00:00Z'),
-    totalPausedMs: 0,
+    totalPausedMs: 5 * 60_000,
   });
