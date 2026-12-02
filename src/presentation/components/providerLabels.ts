@@ -15,8 +15,10 @@ export const LLM_LABEL: Record<LLMProviderName, string> = {
   gemini: 'Gemini',
 };
 
-export const transcriptionLabel = (id: string): string =>
-  (TRANSCRIPTION_LABEL as Readonly<Record<string, string | undefined>>)[id] ?? id;
+const labelOf = (labels: Readonly<Record<string, string>>, id: string): string =>
+  Object.hasOwn(labels, id) ? (labels[id] as string) : id;
+
+export const transcriptionLabel = (id: string): string => labelOf(TRANSCRIPTION_LABEL, id);
 
 const MODEL_LABEL: Readonly<Record<string, string>> = {
   'gpt-6-luna': 'GPT-6 Luna',
@@ -28,4 +30,4 @@ const MODEL_LABEL: Readonly<Record<string, string>> = {
   'gemini-2.0-flash': 'Gemini 2.0 Flash',
 };
 
-export const modelLabel = (id: string): string => MODEL_LABEL[id] ?? id;
+export const modelLabel = (id: string): string => labelOf(MODEL_LABEL, id);
