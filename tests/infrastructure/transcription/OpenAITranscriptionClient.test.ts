@@ -13,7 +13,7 @@ const formOf = (http: CannedHttp): FormData => {
   return body;
 };
 const key = (): string => 'test-key';
-const audio = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm;codecs=opus' });
+const audio = (): Blob => new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm;codecs=opus' });
 const reply = {
   text: '  Kaixo taldea.  ',
   languages: [{ code: 'eu' }],
@@ -27,7 +27,7 @@ describe('OpenAITranscriptionClient', () => {
 
   it('asks gpt-transcribe for plain json', async () => {
     const http = canned(reply);
-    await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('eu'));
+    await new OpenAITranscriptionClient(http, key).transcribe(audio(), Language.of('eu'));
 
     const form = formOf(http);
     expect(http.sent[0]?.url).toBe('https://api.openai.com/v1/audio/transcriptions');
@@ -38,7 +38,7 @@ describe('OpenAITranscriptionClient', () => {
 
   it('sends the meeting language as languages[] and never the singular field', async () => {
     const http = canned(reply);
-    await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('es'));
+    await new OpenAITranscriptionClient(http, key).transcribe(audio(), Language.of('es'));
 
     const form = formOf(http);
     expect(form.getAll('languages[]')).toEqual(['es']);
@@ -47,7 +47,7 @@ describe('OpenAITranscriptionClient', () => {
 
   it('asks for nothing gpt-transcribe cannot return', async () => {
     const http = canned(reply);
-    await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('en'));
+    await new OpenAITranscriptionClient(http, key).transcribe(audio(), Language.of('en'));
 
     const form = formOf(http);
     expect(form.has('include[]')).toBe(false);
@@ -56,7 +56,7 @@ describe('OpenAITranscriptionClient', () => {
 
   it('reads the text, detected languages and usage', async () => {
     const result = await new OpenAITranscriptionClient(canned(reply), key).transcribe(
-      audio,
+      audio(),
       Language.of('eu'),
     );
 
@@ -70,7 +70,7 @@ describe('OpenAITranscriptionClient', () => {
 
   it('accepts a reply with only text', async () => {
     const result = await new OpenAITranscriptionClient(canned({ text: 'hi' }), key).transcribe(
-      audio,
+      audio(),
       Language.of('en'),
     );
 
@@ -99,7 +99,7 @@ describe('OpenAITranscriptionClient', () => {
   it.each([undefined, ''])('names a missing key (%j) without calling out', async (missing) => {
     const http = canned(reply);
     const result = await new OpenAITranscriptionClient(http, () => missing).transcribe(
-      audio,
+      audio(),
       Language.of('en'),
     );
 
@@ -114,7 +114,7 @@ describe('OpenAITranscriptionClient', () => {
     const failure = new AppError('NETWORK_ERROR', 'down', undefined, [], 'network');
     const http = CannedHttp.failing(failure);
     const result = await new OpenAITranscriptionClient(http, key).transcribe(
-      audio,
+      audio(),
       Language.of('en'),
     );
 
@@ -126,7 +126,7 @@ describe('OpenAITranscriptionClient', () => {
   it('names an unreadable reply', async () => {
     const http = CannedHttp.unreadable();
     const result = await new OpenAITranscriptionClient(http, key).transcribe(
-      audio,
+      audio(),
       Language.of('en'),
     );
 
@@ -140,7 +140,12 @@ describe('OpenAITranscriptionClient', () => {
 
 describe('OpenAITranscriptionAdapter', () => {
   it('records new segments as gpt-transcribe so they price at its rate', async () => {
-    const chunk = new AudioChunk({ blob: audio, startMs: 0, endMs: 30_000, mimeType: audio.type });
+    const chunk = new AudioChunk({
+      blob: audio(),
+      startMs: 0,
+      endMs: 30_000,
+      mimeType: audio().type,
+    });
     const adapter = new OpenAITranscriptionAdapter(
       new OpenAITranscriptionClient(canned(reply), key),
     );

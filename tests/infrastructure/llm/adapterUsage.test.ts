@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Language } from '../../../src/domain/language/value-objects/Language';
 import { Template } from '../../../src/domain/meeting/value-objects/Template';
+import type { SummarizationRequest } from '../../../src/domain/summary/ports/SummarizationPort';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
 import { GeminiClient } from '../../../src/infrastructure/llm/GeminiClient';
 import { GeminiSummarizationAdapter } from '../../../src/infrastructure/llm/GeminiSummarizationAdapter';
@@ -10,12 +11,12 @@ import { OpenAISummarizationAdapter } from '../../../src/infrastructure/llm/Open
 import { CannedHttp } from '../../fakes/CannedHttp';
 
 const key = (): string => 'test-key';
-const request = {
-  kind: 'decisions' as const,
+const request = (): SummarizationRequest => ({
+  kind: 'decisions',
   transcript: TranscriptText.of('We agreed to ship on Monday.'),
   template: Template.work(),
   language: Language.of('en'),
-};
+});
 const openAiBody = (content: string): object => ({
   choices: [{ message: { content } }],
   usage: { prompt_tokens: 1200, completion_tokens: 340 },
@@ -27,7 +28,7 @@ const sentBody = (http: CannedHttp): Record<string, unknown> =>
 describe('OpenAI summaries on GPT-6 Luna', () => {
   it('summarises on gpt-6-luna with reasoning off and a completion-token limit', async () => {
     const http = CannedHttp.of(openAiBody('- ship'));
-    await new OpenAISummarizationAdapter(new OpenAIClient(http, key)).summarize(request);
+    await new OpenAISummarizationAdapter(new OpenAIClient(http, key)).summarize(request());
     const body = sentBody(http);
     expect(body.model).toBe('gpt-6-luna');
     expect(body.reasoning_effort).toBe('none');
@@ -40,7 +41,7 @@ describe('OpenAI summaries on GPT-6 Luna', () => {
     const http = CannedHttp.of(openAiBody('- ship'));
     await new OpenAISummarizationAdapter(new OpenAIClient(http, key), {
       reasoningEffort: 'low',
-    }).summarize(request);
+    }).summarize(request());
     const body = sentBody(http);
     expect(body.reasoning_effort).toBe('low');
     expect(body).not.toHaveProperty('temperature');
@@ -55,7 +56,7 @@ describe('LLM adapters record the model that ran', () => {
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
     });
     const result = await new GeminiSummarizationAdapter(new GeminiClient(http, key)).summarize(
-      request,
+      request(),
     );
     if (!result.ok) throw new Error('expected a summary');
     expect(result.value.model).toBe('gemini-3.1-flash-lite');
@@ -68,7 +69,7 @@ describe('LLM adapters record the model that ran', () => {
       new OpenAIClient(CannedHttp.of(openAiBody(json)), key),
       'gpt-4o',
     );
-    const result = await adapter.generate(request);
+    const result = await adapter.generate(request());
     if (!result.ok) throw new Error('expected a mind map');
     expect(result.value.root.label).toBe('Plan');
     expect(result.value.usage?.model).toBe('gpt-4o');
