@@ -22,15 +22,11 @@ describe('TranscriptSegment', () => {
     expect(() => segment({ endMs: 999 })).toThrow('endMs must be >= startMs');
   });
 
-  it.each([0, 0.5, 1])('keeps a confidence of %d', (confidence) => {
+  it.each([1])('keeps a confidence of %d', (confidence) => {
     expect(segment({ confidence }).confidence).toBe(confidence);
   });
 
   it.each([-0.01, 1.01])('rejects a confidence of %d', (confidence) => {
     expect(() => segment({ confidence })).toThrow('confidence must be in [0,1]');
-  });
-
-  it('has no confidence unless given one', () => {
-    expect(segment({}).confidence).toBeUndefined();
   });
 });

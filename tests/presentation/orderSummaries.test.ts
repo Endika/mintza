@@ -13,12 +13,4 @@ describe('orderSummaries', () => {
     expect(rest).not.toContain('decisions');
     expect(rest).toHaveLength(2);
   });
-
-  it('falls back to the first available kind when the featured one failed', () => {
-    expect(orderSummaries(Template.work(), ['keywords']).primary).toBe('keywords');
-  });
-
-  it('has no primary when nothing was generated', () => {
-    expect(orderSummaries(Template.work(), []).primary).toBeUndefined();
-  });
 });

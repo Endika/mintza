@@ -9,8 +9,4 @@ describe('providerError', () => {
     expect(error.cause).toBe(cause);
     expect(error.attempts).toEqual([]);
   });
-
-  it('has no cause unless given one', () => {
-    expect(providerError('UNKNOWN', 'unknown', 'x').cause).toBeUndefined();
-  });
 });

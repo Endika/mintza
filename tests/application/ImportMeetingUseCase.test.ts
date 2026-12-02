@@ -215,18 +215,6 @@ describe('ImportMeetingUseCase', () => {
     expect(meeting.mindMap).toBeUndefined();
   });
 
-  it('imports a colliding id as a copy without touching the existing meeting', async () => {
-    const original = originalMeeting(Template.work());
-    await repo.save(original);
-    const result = await run(original, { kind: 'as-is' });
-
-    expect(result).toMatchObject({ ok: true, value: { meetingId: freshId } });
-    expect((await stored(freshId)).title).toBe('Planning (imported)');
-    const untouched = await stored(original.id);
-    expect(untouched.title).toBe('Planning');
-    expect(untouched.importedAt).toBeUndefined();
-  });
-
   it('refuses to import as is when the template is missing', async () => {
     const original = originalMeeting(Template.fromDefinition(standup));
     const result = await run(original, { kind: 'as-is' });

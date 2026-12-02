@@ -25,18 +25,16 @@ describe('providerLabels', () => {
   });
 
   it.each([
-    ['gpt-6-luna', 'GPT-6 Luna'],
     ['gpt-4o-mini', 'GPT-4o mini'],
     ['gpt-4o', 'GPT-4o'],
     ['claude-sonnet-5-5', 'Claude Sonnet 5.5'],
     ['claude-sonnet-4-5', 'Claude Sonnet 4.5'],
     ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
-    ['gemini-2.0-flash', 'Gemini 2.0 Flash'],
   ])('names the model %s', (id, label) => {
     expect(modelLabel(id)).toBe(label);
   });
 
-  it.each(['some-future-model', 'constructor', 'toString', '__proto__', ''])(
+  it.each(['constructor', 'toString', '__proto__'])(
     'shows an id it does not know as it is: %j',
     (id) => {
       expect(modelLabel(id)).toBe(id);

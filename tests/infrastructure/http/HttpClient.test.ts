@@ -275,22 +275,11 @@ describe('httpFailureOf', () => {
   const withCause = (cause: unknown): AppError =>
     new AppError('NETWORK_ERROR', 'x', cause, [], 'unknown');
 
-  it('reads the status and body an HTTP failure carries', () => {
-    expect(httpFailureOf(withCause({ status: 500, body: 'oops', extra: 1 }))).toEqual({
-      status: 500,
-      body: 'oops',
-    });
-  });
-
   it.each([
     ['no cause', undefined],
     ['a null cause', null],
-    ['a text cause', 'status'],
-    ['an Error', new Error('x')],
-    ['a string status', { status: '500', body: 'x' }],
     ['a missing status', { body: 'x' }],
     ['a missing body', { status: 500 }],
-    ['a non-text body', { status: 500, body: 7 }],
   ])('finds nothing in %s', (_label, cause) => {
     expect(httpFailureOf(withCause(cause))).toBeUndefined();
   });

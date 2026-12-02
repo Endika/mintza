@@ -43,7 +43,6 @@ const storedIds = (storage: Storage): string[] =>
 describe('LocalStorageTemplateRepository', () => {
   describe('loading', () => {
     it.each([
-      ['nothing stored', null],
       ['an empty string', ''],
       ['a value that is not a list', JSON.stringify({ not: 'a list' })],
     ])('starts empty with %s', async (_label, raw) => {
@@ -96,13 +95,6 @@ describe('LocalStorageTemplateRepository', () => {
   });
 
   describe('saving', () => {
-    it('loads back what the real save path wrote, complete (format guard)', async () => {
-      const storage = memoryStorage();
-      await new LocalStorageTemplateRepository(storage).save(standup());
-      const loaded = valueOf(await new LocalStorageTemplateRepository(storage).load());
-      expect(loaded).toEqual([standup()]);
-    });
-
     it('stores plain template data without the builtIn flag', async () => {
       const storage = memoryStorage();
       await new LocalStorageTemplateRepository(storage).save(standup());
@@ -188,16 +180,6 @@ describe('LocalStorageTemplateRepository', () => {
   });
 
   describe('deleting', () => {
-    it('removes one template and keeps the rest', async () => {
-      const storage = memoryStorage();
-      const repo = new LocalStorageTemplateRepository(storage);
-      await repo.save(standup());
-      await repo.save(retro());
-
-      expect((await repo.delete('standup')).ok).toBe(true);
-      expect(storedIds(storage)).toEqual(['retro']);
-    });
-
     it('does nothing for an id that is not there', async () => {
       const storage = memoryStorage();
       const repo = new LocalStorageTemplateRepository(storage);

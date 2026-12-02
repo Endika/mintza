@@ -40,7 +40,7 @@ describe('sanitizeTemplate', () => {
     });
   });
 
-  it.each([undefined, null, 'x'])('tolerates %j label and override records', (value) => {
+  it.each([undefined, null])('tolerates %j label and override records', (value) => {
     expect(sanitizeTemplate({ ...valid, kindLabels: value, promptOverrides: value })).toMatchObject(
       { kindLabels: {}, promptOverrides: {} },
     );

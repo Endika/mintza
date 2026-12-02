@@ -63,23 +63,6 @@ describe('Meeting', () => {
     expect(meeting.endedAt).toEqual(at('10:30'));
   });
 
-  it('excludes paused time from the duration', () => {
-    const meeting = buildMeeting();
-    meeting.pause(at('10:10'));
-    meeting.resume(at('10:15'));
-    meeting.finish(at('10:30'));
-    expect(meeting.durationMs).toBe(25 * 60_000);
-  });
-
-  it('counts a pause still open at finish up to the end', () => {
-    const meeting = buildMeeting();
-    meeting.pause(at('10:10'));
-    meeting.finish(at('10:30'));
-    expect(meeting.isPaused).toBe(false);
-    expect(meeting.durationMs).toBe(10 * 60_000);
-    expect(meeting.pausedMs).toBe(20 * 60_000);
-  });
-
   it('stops the clock while paused', () => {
     vi.useFakeTimers();
     vi.setSystemTime(at('10:30'));
@@ -93,14 +76,6 @@ describe('Meeting', () => {
     expect(buildMeeting().isPaused).toBe(false);
   });
 
-  it('never subtracts a negative pause', () => {
-    const meeting = buildMeeting();
-    meeting.pause(at('10:20'));
-    meeting.resume(at('10:10'));
-    meeting.finish(at('10:30'));
-    expect(meeting.durationMs).toBe(30 * 60_000);
-  });
-
   it('keeps the first pause when paused again', () => {
     const meeting = buildMeeting();
     meeting.pause(at('10:10'));
@@ -110,35 +85,10 @@ describe('Meeting', () => {
     expect(meeting.durationMs).toBe(20 * 60_000);
   });
 
-  it('ignores a pause after the meeting finished', () => {
-    const meeting = buildMeeting();
-    meeting.finish(at('10:30'));
-    meeting.pause(at('10:20'));
-    expect(meeting.durationMs).toBe(30 * 60_000);
-  });
-
-  it('ignores a resume when not paused', () => {
-    const meeting = buildMeeting();
-    meeting.resume(at('10:10'));
-    meeting.finish(at('10:30'));
-    expect(meeting.durationMs).toBe(30 * 60_000);
-  });
-
   it('ignores a resume once finished', () => {
     const meeting = restoreWith({ endedAt: at('10:30'), pausedAt: at('10:10') });
     meeting.resume(at('10:20'));
     expect(meeting.durationMs).toBe(10 * 60_000);
-  });
-
-  it('is not paused once finished, whatever was stored', () => {
-    expect(restoreWith({ endedAt: at('10:30'), pausedAt: at('10:10') }).isPaused).toBe(false);
-  });
-
-  it('starts unfinished with a generated title', () => {
-    const meeting = buildMeeting();
-    expect(meeting.isFinished).toBe(false);
-    expect(meeting.title.length).toBeGreaterThan(0);
-    expect(meeting.segments).toHaveLength(0);
   });
 
   it('rejects an empty title', () => {

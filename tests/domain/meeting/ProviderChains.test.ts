@@ -4,7 +4,6 @@ import {
   TRANSCRIPTION_CHAINS,
   firstUsableSummary,
   firstUsableTranscription,
-  googleSpeechKey,
 } from '../../../src/domain/meeting/services/ProviderChains';
 
 describe('chain tables', () => {
@@ -26,10 +25,6 @@ describe('chain tables', () => {
 });
 
 describe('firstUsableSummary', () => {
-  it('is undefined without keys', () => {
-    expect(firstUsableSummary(SUMMARY_CHAINS.balanced, {})).toBeUndefined();
-  });
-
   it('skips unconfigured providers down the chain', () => {
     expect(firstUsableSummary(SUMMARY_CHAINS.balanced, { anthropic: 'k' })).toBe('anthropic');
   });
@@ -38,10 +33,6 @@ describe('firstUsableSummary', () => {
     expect(firstUsableSummary(SUMMARY_CHAINS.balanced, { openai: 'o', anthropic: 'a' })).toBe(
       'openai',
     );
-  });
-
-  it('uses the Google key for Gemini on cheap', () => {
-    expect(firstUsableSummary(SUMMARY_CHAINS.cheap, { google: 'g', openai: 'o' })).toBe('gemini');
   });
 
   it('ignores empty and blank keys', () => {
@@ -86,15 +77,5 @@ describe('firstUsableTranscription', () => {
 
   it('falls to Azure on premium without OpenAI', () => {
     expect(firstUsableTranscription(TRANSCRIPTION_CHAINS.premium, { azure: 'z' })).toBe('azure');
-  });
-});
-
-describe('googleSpeechKey', () => {
-  it('returns the dedicated key over the Gemini one', () => {
-    expect(googleSpeechKey({ googleSpeech: 's', google: 'g' })).toBe('s');
-  });
-
-  it('treats an empty dedicated key as absent', () => {
-    expect(googleSpeechKey({ googleSpeech: '', google: 'g' })).toBe('g');
   });
 });

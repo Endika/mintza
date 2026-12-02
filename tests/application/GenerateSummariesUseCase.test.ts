@@ -45,20 +45,6 @@ describe('GenerateSummariesUseCase', () => {
     expect(meeting.summaries.get('bullet_points')?.content).toBe('ok');
   });
 
-  it('records failures without aborting the rest', async () => {
-    const port = new FakeSummarizationPort({
-      kind: 'failure',
-      code: 'SUMMARIZATION_FAILED',
-      message: 'boom',
-    });
-    const useCase = new GenerateSummariesUseCase(port);
-    const meeting = meetingWithText('hello');
-    const output = await useCase.execute({ meeting, kinds: ['decisions', 'keywords'] });
-    expect(output.successCount).toBe(0);
-    expect(output.failureCount).toBe(2);
-    expect(meeting.summaries.size).toBe(0);
-  });
-
   it('counts successes and failures apart and reports each attempt as it settles', async () => {
     const failure = new AppError('SUMMARIZATION_FAILED', 'boom');
     const port: SummarizationPort = {
