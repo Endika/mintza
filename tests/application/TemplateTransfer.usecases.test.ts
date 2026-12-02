@@ -6,20 +6,7 @@ import { serializeTemplates } from '../../src/domain/meeting/services/TemplateTr
 import type { TemplateDefinition } from '../../src/domain/meeting/value-objects/Template';
 import { SUMMARY_KINDS } from '../../src/domain/summary/value-objects/SummaryKind';
 import { LocalStorageTemplateRepository } from '../../src/infrastructure/persistence/LocalStorageTemplateRepository';
-
-const memoryStorage = (): Storage => {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (k) => data.get(k) ?? null,
-    key: (i) => [...data.keys()][i] ?? null,
-    removeItem: (k) => void data.delete(k),
-    setItem: (k, v) => void data.set(k, v),
-  };
-};
+import { memoryStorage } from '../fakes/memoryStorage';
 
 const def = (id: string, name = 'Standup'): TemplateDefinition => ({
   id,

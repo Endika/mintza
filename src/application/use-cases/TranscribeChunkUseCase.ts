@@ -22,6 +22,7 @@ export class TranscribeChunkUseCase {
 
   async execute(input: TranscribeChunkInput): Promise<Result<TranscriptSegment | null, AppError>> {
     const peak = input.chunk.peakLevel;
+    // Stryker disable next-line ConditionalExpression: an undefined peak compares false against the threshold, so the first check only narrows the type
     if (peak !== undefined && peak < SILENCE_PEAK_THRESHOLD) {
       return ok(null); // silent: skip, never call the API
     }

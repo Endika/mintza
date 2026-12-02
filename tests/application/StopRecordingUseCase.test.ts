@@ -62,6 +62,10 @@ const aChunk = (): AudioChunk =>
   });
 
 describe('StopRecordingUseCase', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('awaits flushPending before finishing the meeting so the last chunk can be appended', async () => {
     const audio = new FakeAudio();
     const meeting = Meeting.start({
@@ -111,6 +115,26 @@ describe('StopRecordingUseCase', () => {
 
     expect(result.ok).toBe(true);
     expect(meeting.isFinished).toBe(true);
+  });
+
+  it('reports a recorder that fails to stop and leaves the meeting open', async () => {
+    class FailingAudio extends FakeAudio {
+      override stop(): Promise<StopOutcome> {
+        return Promise.reject(new Error('recorder crashed'));
+      }
+    }
+    const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
+    const result = await new StopRecordingUseCase(new FailingAudio()).execute({ meeting });
+    expect(result.ok ? 'ok' : result.error.code).toBe('RECORDING_NOT_SUPPORTED');
+    expect(result.ok ? 'ok' : (result.error.cause as Error).message).toBe('recorder crashed');
+    expect(meeting.isFinished).toBe(false);
+  });
+
+  it('clears the stop timeout once the recorder has stopped', async () => {
+    vi.useFakeTimers();
+    const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
+    await new StopRecordingUseCase(new FakeAudio()).execute({ meeting });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   describe('when the recorder never stops', () => {
