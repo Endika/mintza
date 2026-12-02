@@ -4,10 +4,22 @@ import { HallucinationFilter } from '../../../src/domain/transcription/services/
 describe('HallucinationFilter', () => {
   const filter = new HallucinationFilter();
 
-  it('removes known Amara/credit hallucinations', () => {
-    expect(filter.clean('Subtítulos realizados por la comunidad de Amara.org')).toBe('');
-    expect(filter.clean('Subtitles by the Amara.org community')).toBe('');
-    expect(filter.clean('¡Gracias por ver el vídeo!')).toBe('');
+  it.each([
+    'Subtítulos realizados por la comunidad de Amara.org',
+    'Subtitles by the Amara.org community',
+    '¡Gracias por ver el vídeo!',
+    'Thanks   for   watching, everyone',
+    'THANKS FOR WATCHING',
+    'Música',
+    '[Music]',
+    'Aplausos',
+    '(Applause)',
+  ])('removes the hallucination %j', (line) => {
+    expect(filter.clean(line)).toBe('');
+  });
+
+  it('keeps the line breaks of real speech and drops blank lines', () => {
+    expect(filter.clean('  one  \n\n two\nMusic\n')).toBe('one  \n two');
   });
 
   it('keeps real speech, dropping only hallucinated lines', () => {
