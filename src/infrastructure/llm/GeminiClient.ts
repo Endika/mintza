@@ -1,6 +1,7 @@
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
+import { providerError } from '../providerError';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -37,15 +38,7 @@ export class GeminiClient {
   async chat(request: GeminiChatRequest): Promise<Result<GeminiChatResponse, AppError>> {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
-      return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'Gemini: missing Gemini API key',
-          undefined,
-          [],
-          'missing_key',
-        ),
-      );
+      return err(providerError('API_KEY_INVALID', 'missing_key', 'Gemini: missing Gemini API key'));
     }
     const url = `${GEMINI_BASE}/${request.model}:generateContent`;
     const body = JSON.stringify({
@@ -71,15 +64,7 @@ export class GeminiClient {
           .map((p) => p.text ?? '')
           .join('') ?? '';
       if (text.length === 0) {
-        return err(
-          new AppError(
-            'SUMMARIZATION_FAILED',
-            'Gemini: empty response',
-            undefined,
-            [],
-            'bad_response',
-          ),
-        );
+        return err(providerError('SUMMARIZATION_FAILED', 'bad_response', 'Gemini: empty response'));
       }
       return ok({
         content: text,
@@ -88,12 +73,11 @@ export class GeminiClient {
       });
     } catch (cause) {
       return err(
-        new AppError(
+        providerError(
           'SUMMARIZATION_FAILED',
+          'bad_response',
           'Gemini: invalid response body',
           cause,
-          [],
-          'bad_response',
         ),
       );
     }

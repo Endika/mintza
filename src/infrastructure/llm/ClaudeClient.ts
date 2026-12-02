@@ -1,6 +1,7 @@
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
+import { providerError } from '../providerError';
 
 const CLAUDE_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -39,13 +40,7 @@ export class ClaudeClient {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
       return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'Claude: missing Anthropic API key',
-          undefined,
-          [],
-          'missing_key',
-        ),
+        providerError('API_KEY_INVALID', 'missing_key', 'Claude: missing Anthropic API key'),
       );
     }
     const body = JSON.stringify({
@@ -72,19 +67,11 @@ export class ClaudeClient {
     try {
       const parsed = await response.value.json<ClaudeBody>();
       if (parsed.stop_reason === 'refusal') {
-        return err(
-          new AppError('SUMMARIZATION_FAILED', 'Claude: refused', undefined, [], 'refused'),
-        );
+        return err(providerError('SUMMARIZATION_FAILED', 'refused', 'Claude: refused'));
       }
       if (parsed.stop_reason === 'max_tokens') {
         return err(
-          new AppError(
-            'SUMMARIZATION_FAILED',
-            'Claude: reply cut off at max_tokens',
-            undefined,
-            [],
-            'truncated',
-          ),
+          providerError('SUMMARIZATION_FAILED', 'truncated', 'Claude: reply cut off at max_tokens'),
         );
       }
       const text = parsed.content
@@ -92,15 +79,7 @@ export class ClaudeClient {
         .map((c) => c.text ?? '')
         .join('');
       if (text.length === 0) {
-        return err(
-          new AppError(
-            'SUMMARIZATION_FAILED',
-            'Claude: empty response',
-            undefined,
-            [],
-            'bad_response',
-          ),
-        );
+        return err(providerError('SUMMARIZATION_FAILED', 'bad_response', 'Claude: empty response'));
       }
       return ok({
         content: text,
@@ -109,12 +88,11 @@ export class ClaudeClient {
       });
     } catch (cause) {
       return err(
-        new AppError(
+        providerError(
           'SUMMARIZATION_FAILED',
+          'bad_response',
           'Claude: invalid response body',
           cause,
-          [],
-          'bad_response',
         ),
       );
     }

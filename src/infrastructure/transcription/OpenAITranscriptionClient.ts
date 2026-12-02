@@ -1,7 +1,8 @@
 import type { Language } from '../../domain/language/value-objects/Language';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
+import { providerError } from '../providerError';
 
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions';
 const TRANSCRIPTION_MODEL = 'gpt-transcribe';
@@ -40,13 +41,7 @@ export class OpenAITranscriptionClient {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
       return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'GPT Transcribe: missing OpenAI API key',
-          undefined,
-          [],
-          'missing_key',
-        ),
+        providerError('API_KEY_INVALID', 'missing_key', 'GPT Transcribe: missing OpenAI API key'),
       );
     }
     const form = new FormData();
@@ -74,12 +69,11 @@ export class OpenAITranscriptionClient {
       return ok(result);
     } catch (cause) {
       return err(
-        new AppError(
+        providerError(
           'TRANSCRIPTION_FAILED',
+          'bad_response',
           'GPT Transcribe: invalid response body',
           cause,
-          [],
-          'bad_response',
         ),
       );
     }

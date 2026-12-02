@@ -1,6 +1,7 @@
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
+import { providerError } from '../providerError';
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 
@@ -38,15 +39,7 @@ export class OpenAIClient {
   async chat(request: OpenAIChatRequest): Promise<Result<OpenAIChatResponse, AppError>> {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
-      return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'OpenAI: missing OpenAI API key',
-          undefined,
-          [],
-          'missing_key',
-        ),
-      );
+      return err(providerError('API_KEY_INVALID', 'missing_key', 'OpenAI: missing OpenAI API key'));
     }
     const reasoningEffort = request.reasoningEffort ?? 'none';
     const body = JSON.stringify({
@@ -74,15 +67,7 @@ export class OpenAIClient {
       const parsed = await response.value.json<ChatBody>();
       const content = parsed.choices[0]?.message.content;
       if (typeof content !== 'string' || content.length === 0) {
-        return err(
-          new AppError(
-            'SUMMARIZATION_FAILED',
-            'OpenAI: empty response',
-            undefined,
-            [],
-            'bad_response',
-          ),
-        );
+        return err(providerError('SUMMARIZATION_FAILED', 'bad_response', 'OpenAI: empty response'));
       }
       return ok({
         content,
@@ -91,12 +76,11 @@ export class OpenAIClient {
       });
     } catch (cause) {
       return err(
-        new AppError(
+        providerError(
           'SUMMARIZATION_FAILED',
+          'bad_response',
           'OpenAI: invalid response body',
           cause,
-          [],
-          'bad_response',
         ),
       );
     }

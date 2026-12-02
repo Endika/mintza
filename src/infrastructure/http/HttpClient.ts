@@ -1,5 +1,6 @@
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
+import { providerError } from '../providerError';
 import { httpFailureReason } from './httpFailureReason';
 
 export interface HttpRequest {
@@ -65,22 +66,15 @@ export class HttpClient {
           const reason = httpFailureReason(failure);
           if (response.status === 401 || response.status === 403) {
             return err(
-              new AppError(
-                'API_KEY_INVALID',
-                'Invalid or unauthorized API key',
-                failure,
-                [],
-                reason,
-              ),
+              providerError('API_KEY_INVALID', reason, 'Invalid or unauthorized API key', failure),
             );
           }
           return err(
-            new AppError(
+            providerError(
               'NETWORK_ERROR',
+              reason,
               `HTTP ${response.status}: ${body.slice(0, 200)}`,
               failure,
-              [],
-              reason,
             ),
           );
         }
@@ -89,19 +83,16 @@ export class HttpClient {
       } catch (cause) {
         clearTimeout(timeout);
         const isAbort = cause instanceof DOMException && cause.name === 'AbortError';
-        lastError = new AppError(
+        lastError = providerError(
           'NETWORK_ERROR',
+          'network',
           isAbort ? `Timeout after ${timeoutMs}ms` : 'Network error',
           cause,
-          [],
-          'network',
         );
         if (attempt < maxRetries) await wait(backoffMs(attempt));
       }
     }
-    return err(
-      lastError ?? new AppError('NETWORK_ERROR', 'Unknown failure', undefined, [], 'unknown'),
-    );
+    return err(lastError ?? providerError('NETWORK_ERROR', 'unknown', 'Unknown failure'));
   }
 }
 
