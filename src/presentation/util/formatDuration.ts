@@ -4,7 +4,7 @@ import type { LanguageCode } from '../../domain/language/value-objects/Language'
 export const formatDuration = (seconds: number, lang: LanguageCode): string => {
   const total = Math.max(0, Math.floor(seconds));
   const plain = new Intl.NumberFormat(lang, { useGrouping: false });
-  const padded = new Intl.NumberFormat(lang, { minimumIntegerDigits: 2, useGrouping: false });
+  const padded = new Intl.NumberFormat(lang, { minimumIntegerDigits: 2 });
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
