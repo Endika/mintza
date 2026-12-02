@@ -164,8 +164,4 @@ export class Template {
   toDefinition(): TemplateDefinition {
     return this.def;
   }
-
-  equals(other: Template): boolean {
-    return this.def.id === other.def.id;
-  }
 }
