@@ -158,10 +158,6 @@ export class Meeting {
     if (at.getTime() < this.state.startedAt.getTime()) {
       throw new Error('Meeting cannot end before it started');
     }
-    if (this.state.pausedAt) {
-      this.state.totalPausedMs += Math.max(0, at.getTime() - this.state.pausedAt.getTime());
-      delete this.state.pausedAt;
-    }
     this.state.endedAt = at;
   }
 

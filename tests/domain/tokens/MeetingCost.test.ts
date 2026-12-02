@@ -11,7 +11,7 @@ import { TokenCount } from '../../../src/domain/tokens/value-objects/TokenCount'
 import { TranscriptSegment } from '../../../src/domain/transcription/entities/TranscriptSegment';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
 
-const MILLION = TokenCount.of(1_000_000);
+const million = (): TokenCount => TokenCount.of(1_000_000);
 
 const pricedMeeting = (): Meeting => {
   const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
@@ -19,7 +19,7 @@ const pricedMeeting = (): Meeting => {
     new Summary({
       kind: 'decisions',
       content: '- ship it',
-      tokensIn: MILLION,
+      tokensIn: million(),
       tokensOut: TokenCount.zero(),
       provider: 'openai',
       model: 'gpt-4o',
@@ -30,7 +30,7 @@ const pricedMeeting = (): Meeting => {
     new Summary({
       kind: 'bullet_points',
       content: '- saved before models were recorded',
-      tokensIn: MILLION,
+      tokensIn: million(),
       tokensOut: TokenCount.zero(),
       provider: 'openai',
       generatedAt: new Date(),
@@ -39,7 +39,7 @@ const pricedMeeting = (): Meeting => {
   meeting.setMindMap(
     new MindMap(new MindMapNode('root', []), {
       model: 'gpt-4o-mini',
-      tokensIn: MILLION,
+      tokensIn: million(),
       tokensOut: TokenCount.zero(),
     }),
   );
@@ -107,7 +107,7 @@ describe('meetingCost', () => {
       new Summary({
         kind: 'decisions',
         content: '- ship it',
-        tokensIn: MILLION,
+        tokensIn: million(),
         tokensOut: TokenCount.zero(),
         provider: 'anthropic',
         model: 'claude-future-9',
@@ -117,7 +117,7 @@ describe('meetingCost', () => {
     meeting.setMindMap(
       new MindMap(new MindMapNode('root', []), {
         model: 'gpt-future',
-        tokensIn: MILLION,
+        tokensIn: million(),
         tokensOut: TokenCount.zero(),
       }),
     );
@@ -132,7 +132,7 @@ describe('meetingCost', () => {
       new Summary({
         kind: 'decisions',
         content: '- ship it',
-        tokensIn: MILLION,
+        tokensIn: million(),
         tokensOut: TokenCount.zero(),
         provider: 'openai',
         model: 'constructor',
@@ -149,8 +149,8 @@ describe('meetingCost', () => {
         new Summary({
           kind: 'decisions',
           content: '- ship it',
-          tokensIn: MILLION,
-          tokensOut: MILLION,
+          tokensIn: million(),
+          tokensOut: million(),
           provider,
           generatedAt: new Date(),
         }),
@@ -169,7 +169,7 @@ describe('meetingCost', () => {
           new Summary({
             kind,
             content: '- x',
-            tokensIn: MILLION,
+            tokensIn: million(),
             tokensOut: TokenCount.zero(),
             provider,
             ...(model ? { model } : {}),
@@ -229,8 +229,8 @@ describe('meetingCost', () => {
         new Summary({
           kind: 'decisions',
           content: '- ship it',
-          tokensIn: MILLION,
-          tokensOut: MILLION,
+          tokensIn: million(),
+          tokensOut: million(),
           provider: 'gemini',
           ...(model ? { model } : {}),
           generatedAt: new Date(),

@@ -133,10 +133,10 @@ describe('ImportMeetingUseCase', () => {
   };
 
   it.each([
-    ['a built-in template', Template.work(), true, false],
-    ['a custom template this device lacks', Template.fromDefinition(standup), false, true],
-  ])('inspects a file with %s', async (_name, template, available, canRecreate) => {
-    const preview = await inspect(originalMeeting(template));
+    ['a built-in template', () => Template.work(), true, false],
+    ['a custom template this device lacks', () => Template.fromDefinition(standup), false, true],
+  ])('inspects a file with %s', async (_name, makeTemplate, available, canRecreate) => {
+    const preview = await inspect(originalMeeting(makeTemplate()));
     expect(preview).toMatchObject({ templateAvailable: available, canRecreate });
   });
 

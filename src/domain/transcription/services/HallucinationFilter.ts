@@ -1,12 +1,13 @@
-const normalize = (s: string): string =>
-  s
-    // Stryker disable next-line MethodExpression: upper-casing folds the line and the blocklist alike
-    .toLowerCase()
+const normalize = (s: string): string => {
+  // Stryker disable next-line MethodExpression: upper-casing folds the line and the blocklist alike
+  const folded = s.toLowerCase();
+  return folded
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+};
 
 // Phrases Whisper emits on silence/non-speech (subtitle credits, sign-offs, music tags).
 // Multi-word entries match anywhere in a line, so longer variants of one are redundant.
@@ -21,9 +22,7 @@ const BLOCKLIST = [
 ].map(normalize);
 
 const matchesHallucination = (normalizedLine: string): boolean =>
-  BLOCKLIST.some((b) =>
-    b.includes(' ') ? normalizedLine === b || normalizedLine.includes(b) : normalizedLine === b,
-  );
+  BLOCKLIST.some((b) => (b.includes(' ') ? normalizedLine.includes(b) : normalizedLine === b));
 
 export class HallucinationFilter {
   clean(text: string): string {
