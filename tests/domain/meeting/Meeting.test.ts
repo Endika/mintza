@@ -77,6 +77,7 @@ describe('Meeting', () => {
     meeting.finish(at('10:30'));
     expect(meeting.isPaused).toBe(false);
     expect(meeting.durationMs).toBe(10 * 60_000);
+    expect(meeting.pausedMs).toBe(20 * 60_000);
   });
 
   it('stops the clock while paused', () => {
