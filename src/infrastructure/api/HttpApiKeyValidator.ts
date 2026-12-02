@@ -117,7 +117,6 @@ const CHECK_REASONS: ReadonlySet<CheckFailureReason> = new Set([
   'api_disabled',
   'billing_disabled',
   'network',
-  'unknown',
 ]);
 
 const checkReason = (error: AppError): CheckFailureReason =>
