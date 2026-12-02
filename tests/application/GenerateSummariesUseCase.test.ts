@@ -5,6 +5,11 @@ import { Meeting } from '../../src/domain/meeting/entities/Meeting';
 import { Template } from '../../src/domain/meeting/value-objects/Template';
 import { TranscriptSegment } from '../../src/domain/transcription/entities/TranscriptSegment';
 import { TranscriptText } from '../../src/domain/transcription/value-objects/TranscriptText';
+import { Summary } from '../../src/domain/summary/entities/Summary';
+import type { SummarizationPort } from '../../src/domain/summary/ports/SummarizationPort';
+import { TokenCount } from '../../src/domain/tokens/value-objects/TokenCount';
+import { AppError } from '../../src/shared/errors/AppError';
+import { err, ok } from '../../src/shared/result/Result';
 import { FakeSummarizationPort } from '../fakes/FakeSummarizationPort';
 
 const meetingWithText = (text: string): Meeting => {
@@ -52,5 +57,39 @@ describe('GenerateSummariesUseCase', () => {
     expect(output.successCount).toBe(0);
     expect(output.failureCount).toBe(2);
     expect(meeting.summaries.size).toBe(0);
+  });
+
+  it('counts successes and failures apart and reports each attempt as it settles', async () => {
+    const failure = new AppError('SUMMARIZATION_FAILED', 'boom');
+    const port: SummarizationPort = {
+      summarize: (request) =>
+        Promise.resolve(
+          request.kind === 'decisions'
+            ? err(failure)
+            : ok(
+                new Summary({
+                  kind: request.kind,
+                  content: 'ok',
+                  tokensIn: TokenCount.zero(),
+                  tokensOut: TokenCount.zero(),
+                  provider: 'openai',
+                  generatedAt: new Date('2026-05-21T10:00:00Z'),
+                }),
+              ),
+        ),
+    };
+    const settled: string[] = [];
+    const output = await new GenerateSummariesUseCase(port).execute({
+      meeting: meetingWithText('hello'),
+      kinds: ['bullet_points', 'decisions', 'keywords'],
+      onSummary: (attempt) => settled.push(attempt.kind),
+    });
+    expect(output.successCount).toBe(2);
+    expect(output.failureCount).toBe(1);
+    expect(output.attempts[1]).toEqual({
+      kind: 'decisions',
+      result: { ok: false, error: failure },
+    });
+    expect(settled.sort()).toEqual(['bullet_points', 'decisions', 'keywords']);
   });
 });
