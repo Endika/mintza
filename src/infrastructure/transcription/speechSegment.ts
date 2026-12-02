@@ -19,5 +19,6 @@ export const toSpeechSegment = (
     endMs: chunk.endMs,
     text: TranscriptText.of(text),
     provider,
+    // Stryker disable next-line ConditionalExpression: a confidence set to undefined reads the same as an absent one
     ...(confidence !== undefined ? { confidence } : {}),
   });
