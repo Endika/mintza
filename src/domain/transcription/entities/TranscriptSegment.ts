@@ -45,6 +45,10 @@ export class TranscriptSegment {
     return this.props.confidence;
   }
 
+  withText(text: TranscriptText): TranscriptSegment {
+    return new TranscriptSegment({ ...this.props, text });
+  }
+
   get durationMs(): number {
     return this.props.endMs - this.props.startMs;
   }

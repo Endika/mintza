@@ -25,6 +25,7 @@ class SpyTranscription implements TranscriptionPort {
       endMs: req.chunk.endMs,
       text: TranscriptText.of(this.text),
       provider: 'whisper',
+      confidence: 0.8,
     });
     return Promise.resolve(ok(this.returned));
   }
@@ -81,7 +82,13 @@ describe('TranscribeChunkUseCase silence skipping', () => {
       chunk: chunk(0.3),
     });
     const segment = result.ok ? result.value : null;
-    expect(segment).toMatchObject({ id: 'seg', startMs: 0, endMs: 15000, provider: 'whisper' });
+    expect(segment).toMatchObject({
+      id: 'seg',
+      startMs: 0,
+      endMs: 15000,
+      provider: 'whisper',
+      confidence: 0.8,
+    });
     expect(segment?.text.value).toBe('real speech');
     expect(m.segments).toEqual([segment]);
   });

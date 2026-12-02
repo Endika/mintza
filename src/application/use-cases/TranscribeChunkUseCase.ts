@@ -3,7 +3,7 @@ import type { Meeting } from '../../domain/meeting/entities/Meeting';
 import type { TranscriptionPort } from '../../domain/transcription/ports/TranscriptionPort';
 import type { AppError } from '../../shared/errors/AppError';
 import { ok, type Result } from '../../shared/result/Result';
-import { TranscriptSegment } from '../../domain/transcription/entities/TranscriptSegment';
+import type { TranscriptSegment } from '../../domain/transcription/entities/TranscriptSegment';
 import { TranscriptText } from '../../domain/transcription/value-objects/TranscriptText';
 import { HallucinationFilter } from '../../domain/transcription/services/HallucinationFilter';
 
@@ -36,13 +36,7 @@ export class TranscribeChunkUseCase {
     const segment =
       cleaned === result.value.text.value
         ? result.value
-        : new TranscriptSegment({
-            id: result.value.id,
-            startMs: result.value.startMs,
-            endMs: result.value.endMs,
-            text: TranscriptText.of(cleaned),
-            provider: result.value.provider,
-          });
+        : result.value.withText(TranscriptText.of(cleaned));
     input.meeting.appendSegment(segment);
     return ok(segment);
   }
