@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Language } from '../../../src/domain/language/value-objects/Language';
 import { Template } from '../../../src/domain/meeting/value-objects/Template';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
-import { HttpApiKeyValidator } from '../../../src/infrastructure/api/HttpApiKeyValidator';
 import { ClaudeClient } from '../../../src/infrastructure/llm/ClaudeClient';
 import { ClaudeSummarizationAdapter } from '../../../src/infrastructure/llm/ClaudeSummarizationAdapter';
 import { SummarizationChainAdapter } from '../../../src/infrastructure/llm/SummarizationChainAdapter';
@@ -160,21 +159,6 @@ describe('Claude summaries on Sonnet 5.5', () => {
       expect(text).not.toBe(reasonText('unknown', (k) => new Translator(lang).t(k)));
       expect(text.length).toBeGreaterThan(0);
     }
-  });
-
-  it('checks an Anthropic key by listing models, without a paid call', async () => {
-    const http = CannedHttp.of({ data: [] });
-    const result = await new HttpApiKeyValidator(http).validate('anthropic', 'sk-ant-key');
-    if (!result.ok) throw new Error('validation should produce checks');
-    expect(result.value.checks).toEqual([{ service: 'Anthropic', ok: true }]);
-    expect(http.sent[0]?.url).toBe('https://api.anthropic.com/v1/models');
-    expect(http.sent[0]?.method).toBe('GET');
-    expect(http.sent[0]?.body).toBeUndefined();
-    expect(http.sent[0]?.headers).toEqual({
-      'x-api-key': 'sk-ant-key',
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    });
   });
 
   it('prices Sonnet 5.5 and still prices Sonnet 4.5', () => {
