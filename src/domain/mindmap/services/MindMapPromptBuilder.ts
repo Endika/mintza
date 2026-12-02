@@ -1,4 +1,4 @@
-import type { Language } from '../../language/value-objects/Language';
+import type { Language, LanguageCode } from '../../language/value-objects/Language';
 import type { Template } from '../../meeting/value-objects/Template';
 import type { TranscriptText } from '../../transcription/value-objects/TranscriptText';
 
@@ -7,7 +7,7 @@ export interface MindMapPrompt {
   readonly user: string;
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
+const LANGUAGE_NAMES: Record<LanguageCode, string> = {
   es: 'Spanish',
   en: 'English',
   eu: 'Basque',
@@ -19,7 +19,7 @@ export class MindMapPromptBuilder {
     language: Language;
     transcript: TranscriptText;
   }): MindMapPrompt {
-    const langName = LANGUAGE_NAMES[input.language.code] ?? 'English';
+    const langName = LANGUAGE_NAMES[input.language.code];
     const system =
       `You are an expert at structuring meeting transcripts into hierarchical mind maps. ` +
       `Reply ONLY with valid JSON, no markdown fences, no commentary. ` +

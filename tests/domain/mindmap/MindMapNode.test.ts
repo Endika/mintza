@@ -18,6 +18,7 @@ describe('MindMapNode', () => {
     const child = new MindMapNode('child', [grandchild]);
     const root = new MindMapNode('root', [child]);
     expect(root.depth()).toBe(3);
+    expect(new MindMapNode('r', [new MindMapNode('a', []), child]).depth()).toBe(3);
   });
 
   it('counts every node through the mind map', () => {
