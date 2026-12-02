@@ -26,4 +26,10 @@ describe('metaLine', () => {
     expect(row.querySelector('img')).toBeNull();
     expect(row.textContent).toBe('<img src=x>');
   });
+
+  it('puts the values side by side with nothing between them', () => {
+    const cell = (text: string): string =>
+      `<span class="min-w-0 max-w-full break-words">${text}</span>`;
+    expect(metaLine(['a', 'b'])).toBe(`<span class="meta-line">${cell('a')}${cell('b')}</span>`);
+  });
 });

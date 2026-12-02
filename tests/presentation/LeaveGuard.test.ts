@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LeaveGuard } from '../../src/presentation/lifecycle/LeaveGuard';
 
 const unload = (): Event => {
@@ -35,5 +35,21 @@ describe('LeaveGuard', () => {
     guard.setBusy(true);
     guard.dispose();
     expect(unload().defaultPrevented).toBe(false);
+  });
+
+  it('listens once however often it is told it is busy', () => {
+    const target = new EventTarget() as Window;
+    const add = vi.spyOn(target, 'addEventListener');
+    const remove = vi.spyOn(target, 'removeEventListener');
+    const guard = new LeaveGuard(target);
+
+    guard.setBusy(false);
+    guard.setBusy(true);
+    guard.setBusy(true);
+    expect([guard.busy, add.mock.calls.length, remove.mock.calls.length]).toEqual([true, 1, 0]);
+
+    guard.setBusy(false);
+    guard.setBusy(false);
+    expect([guard.busy, add.mock.calls.length, remove.mock.calls.length]).toEqual([false, 1, 1]);
   });
 });
