@@ -1,13 +1,9 @@
 import type { Language } from '../../domain/language/value-objects/Language';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
-
-const LANGUAGE_TAG: Record<string, string> = {
-  es: 'es-ES',
-  en: 'en-US',
-  eu: 'eu-ES',
-};
+import { providerError } from '../providerError';
+import { speechLanguageTag } from './speechLanguageTag';
 
 export interface AzureSpeechResult {
   readonly text: string;
@@ -31,28 +27,14 @@ export class AzureSpeechClient {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
       return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'Azure Speech: missing subscription key',
-          undefined,
-          [],
-          'missing_key',
-        ),
+        providerError('API_KEY_INVALID', 'missing_key', 'Azure Speech: missing subscription key'),
       );
     }
     const region = this.regionProvider();
     if (region.trim().length === 0) {
-      return err(
-        new AppError(
-          'CONFIG_INVALID',
-          'Azure Speech: missing region',
-          undefined,
-          [],
-          'missing_region',
-        ),
-      );
+      return err(providerError('CONFIG_INVALID', 'missing_region', 'Azure Speech: missing region'));
     }
-    const tag = LANGUAGE_TAG[language.code] ?? 'en-US';
+    const tag = speechLanguageTag(language);
     const url = `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(tag)}&format=detailed`;
     const response = await this.http.send({
       url,
@@ -69,21 +51,17 @@ export class AzureSpeechClient {
       const body = await response.value.json<AzureBody>();
       if (body.RecognitionStatus && body.RecognitionStatus !== 'Success') {
         return err(
-          new AppError(
+          providerError(
             'TRANSCRIPTION_FAILED',
-            `Azure recognition status: ${body.RecognitionStatus}`,
-            undefined,
-            [],
             'no_speech',
+            `Azure recognition status: ${body.RecognitionStatus}`,
           ),
         );
       }
       const best = body.NBest?.[0];
       const text = best?.Display ?? body.DisplayText ?? '';
       if (text.length === 0) {
-        return err(
-          new AppError('TRANSCRIPTION_FAILED', 'Empty Azure response', undefined, [], 'no_speech'),
-        );
+        return err(providerError('TRANSCRIPTION_FAILED', 'no_speech', 'Empty Azure response'));
       }
       return ok({
         text,
@@ -91,7 +69,7 @@ export class AzureSpeechClient {
       });
     } catch (cause) {
       return err(
-        new AppError('TRANSCRIPTION_FAILED', 'Invalid Azure response', cause, [], 'bad_response'),
+        providerError('TRANSCRIPTION_FAILED', 'bad_response', 'Invalid Azure response', cause),
       );
     }
   }

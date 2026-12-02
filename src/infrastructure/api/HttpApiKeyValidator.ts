@@ -5,9 +5,10 @@ import type {
   ServiceCheck,
   ValidationOutcome,
 } from '../../domain/meeting/ports/ApiKeyValidator';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient, HttpRequest } from '../http/HttpClient';
+import { providerError } from '../providerError';
 
 const TIMEOUT_MS = 6_000;
 
@@ -25,7 +26,7 @@ export class HttpApiKeyValidator implements ApiKeyValidator {
   ): Promise<Result<ValidationOutcome, AppError>> {
     const trimmed = key.trim();
     if (trimmed.length === 0) {
-      return err(new AppError('API_KEY_INVALID', 'Empty key', undefined, [], 'missing_key'));
+      return err(providerError('API_KEY_INVALID', 'missing_key', 'Empty key'));
     }
     const probes = buildProbes(provider, trimmed);
     const checks: ServiceCheck[] = [];

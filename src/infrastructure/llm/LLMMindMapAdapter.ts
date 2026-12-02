@@ -4,9 +4,10 @@ import { MindMapJsonParser } from '../../domain/mindmap/services/MindMapJsonPars
 import { MindMapPromptBuilder } from '../../domain/mindmap/services/MindMapPromptBuilder';
 import { TokenCount } from '../../domain/tokens/value-objects/TokenCount';
 import { SUMMARY_MODEL } from '../../shared/constants/models';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { OpenAIClient } from './OpenAIClient';
+import { providerError } from '../providerError';
 
 const DEFAULT_MODEL = SUMMARY_MODEL.openai;
 
@@ -39,7 +40,7 @@ export class LLMMindMapAdapter implements MindMapPort {
       );
     } catch (cause) {
       return err(
-        new AppError('SUMMARIZATION_FAILED', 'Invalid mind map JSON', cause, [], 'bad_response'),
+        providerError('SUMMARIZATION_FAILED', 'bad_response', 'Invalid mind map JSON', cause),
       );
     }
   }

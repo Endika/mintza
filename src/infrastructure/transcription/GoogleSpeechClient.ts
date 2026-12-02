@@ -1,7 +1,9 @@
 import type { Language } from '../../domain/language/value-objects/Language';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
+import { providerError } from '../providerError';
+import { speechLanguageTag } from './speechLanguageTag';
 
 const GOOGLE_URL = 'https://speech.googleapis.com/v1/speech:recognize';
 
@@ -19,12 +21,6 @@ interface GoogleResponseBody {
   }>;
 }
 
-const LANGUAGE_TAG: Record<string, string> = {
-  es: 'es-ES',
-  en: 'en-US',
-  eu: 'eu-ES',
-};
-
 export class GoogleSpeechClient {
   constructor(
     private readonly http: HttpClient,
@@ -35,13 +31,7 @@ export class GoogleSpeechClient {
     const apiKey = this.apiKeyProvider();
     if (!apiKey) {
       return err(
-        new AppError(
-          'API_KEY_INVALID',
-          'Google Speech: missing Speech API key',
-          undefined,
-          [],
-          'missing_key',
-        ),
+        providerError('API_KEY_INVALID', 'missing_key', 'Google Speech: missing Speech API key'),
       );
     }
     const base64 = await blobToBase64(audio);
@@ -49,7 +39,7 @@ export class GoogleSpeechClient {
       config: {
         encoding: 'WEBM_OPUS',
         sampleRateHertz: 48000,
-        languageCode: LANGUAGE_TAG[language.code] ?? 'en-US',
+        languageCode: speechLanguageTag(language),
         enableAutomaticPunctuation: true,
       },
       audio: { content: base64 },
@@ -67,13 +57,7 @@ export class GoogleSpeechClient {
       const text = first?.transcript ?? '';
       if (text.length === 0) {
         return err(
-          new AppError(
-            'TRANSCRIPTION_FAILED',
-            'Google Speech: empty response',
-            undefined,
-            [],
-            'no_speech',
-          ),
+          providerError('TRANSCRIPTION_FAILED', 'no_speech', 'Google Speech: empty response'),
         );
       }
       return ok({
@@ -82,12 +66,11 @@ export class GoogleSpeechClient {
       });
     } catch (cause) {
       return err(
-        new AppError(
+        providerError(
           'TRANSCRIPTION_FAILED',
+          'bad_response',
           'Google Speech: invalid response body',
           cause,
-          [],
-          'bad_response',
         ),
       );
     }
