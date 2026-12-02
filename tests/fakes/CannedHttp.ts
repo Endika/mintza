@@ -4,18 +4,25 @@ import {
   type HttpResponse,
 } from '../../src/infrastructure/http/HttpClient';
 import type { AppError } from '../../src/shared/errors/AppError';
-import { ok, type Result } from '../../src/shared/result/Result';
+import { err, ok, type Result } from '../../src/shared/result/Result';
 
 /** Answers every request with a canned JSON body and records what was sent. */
 export class CannedHttp extends HttpClient {
   readonly sent: HttpRequest[] = [];
 
-  constructor(private readonly json: () => Promise<unknown>) {
+  constructor(
+    private readonly json: () => Promise<unknown>,
+    private readonly failure?: AppError,
+  ) {
     super();
   }
 
   static of(body: unknown = {}): CannedHttp {
     return new CannedHttp(() => Promise.resolve(body));
+  }
+
+  static failing(error: AppError): CannedHttp {
+    return new CannedHttp(() => Promise.resolve({}), error);
   }
 
   static unreadable(): CannedHttp {
@@ -24,6 +31,7 @@ export class CannedHttp extends HttpClient {
 
   override send(request: HttpRequest): Promise<Result<HttpResponse, AppError>> {
     this.sent.push(request);
+    if (this.failure) return Promise.resolve(err(this.failure));
     return Promise.resolve(
       ok({
         status: 200,

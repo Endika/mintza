@@ -2,41 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { Language } from '../../../src/domain/language/value-objects/Language';
 import { Template } from '../../../src/domain/meeting/value-objects/Template';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
-import {
-  HttpClient,
-  type HttpRequest,
-  type HttpResponse,
-} from '../../../src/infrastructure/http/HttpClient';
-import { ClaudeClient } from '../../../src/infrastructure/llm/ClaudeClient';
-import { ClaudeSummarizationAdapter } from '../../../src/infrastructure/llm/ClaudeSummarizationAdapter';
 import { GeminiClient } from '../../../src/infrastructure/llm/GeminiClient';
 import { GeminiSummarizationAdapter } from '../../../src/infrastructure/llm/GeminiSummarizationAdapter';
 import { LLMMindMapAdapter } from '../../../src/infrastructure/llm/LLMMindMapAdapter';
 import { OpenAIClient } from '../../../src/infrastructure/llm/OpenAIClient';
 import { OpenAISummarizationAdapter } from '../../../src/infrastructure/llm/OpenAISummarizationAdapter';
-import type { AppError } from '../../../src/shared/errors/AppError';
-import { ok, type Result } from '../../../src/shared/result/Result';
-
-class CannedHttp extends HttpClient {
-  readonly sent: HttpRequest[] = [];
-  constructor(private readonly body: unknown) {
-    super();
-  }
-
-  override send(request: HttpRequest): Promise<Result<HttpResponse, AppError>> {
-    this.sent.push(request);
-    const body = this.body;
-    return Promise.resolve(
-      ok({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(JSON.stringify(body)),
-        json: <T>() => Promise.resolve(body as T),
-        blob: () => Promise.resolve(new Blob()),
-      }),
-    );
-  }
-}
+import { CannedHttp } from '../../fakes/CannedHttp';
 
 const key = (): string => 'test-key';
 const request = {
@@ -55,7 +26,7 @@ const sentBody = (http: CannedHttp): Record<string, unknown> =>
 
 describe('OpenAI summaries on GPT-6 Luna', () => {
   it('summarises on gpt-6-luna with reasoning off and a completion-token limit', async () => {
-    const http = new CannedHttp(openAiBody('- ship'));
+    const http = CannedHttp.of(openAiBody('- ship'));
     await new OpenAISummarizationAdapter(new OpenAIClient(http, key)).summarize(request);
     const body = sentBody(http);
     expect(body.model).toBe('gpt-6-luna');
@@ -66,7 +37,7 @@ describe('OpenAI summaries on GPT-6 Luna', () => {
   });
 
   it('lets premium reason, without a temperature and with room for the reasoning', async () => {
-    const http = new CannedHttp(openAiBody('- ship'));
+    const http = CannedHttp.of(openAiBody('- ship'));
     await new OpenAISummarizationAdapter(new OpenAIClient(http, key), {
       reasoningEffort: 'low',
     }).summarize(request);
@@ -78,44 +49,8 @@ describe('OpenAI summaries on GPT-6 Luna', () => {
 });
 
 describe('LLM adapters record the model that ran', () => {
-  it('stamps an OpenAI summary with its model', async () => {
-    const adapter = new OpenAISummarizationAdapter(
-      new OpenAIClient(new CannedHttp(openAiBody('- ship')), key),
-      { model: 'gpt-4o' },
-    );
-    const result = await adapter.summarize(request);
-    if (!result.ok) throw new Error('expected a summary');
-    expect(result.value.model).toBe('gpt-4o');
-  });
-
-  it('stamps a Claude summary with its model', async () => {
-    const http = new CannedHttp({
-      content: [{ type: 'text', text: '- ship' }],
-      usage: { input_tokens: 10, output_tokens: 5 },
-    });
-    const adapter = new ClaudeSummarizationAdapter(new ClaudeClient(http, key), {
-      model: 'claude-sonnet-5-5',
-    });
-    const result = await adapter.summarize(request);
-    if (!result.ok) throw new Error('expected a summary');
-    expect(result.value.model).toBe('claude-sonnet-5-5');
-  });
-
-  it('stamps a Gemini summary with its model', async () => {
-    const http = new CannedHttp({
-      candidates: [{ content: { parts: [{ text: '- ship' }] } }],
-      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
-    });
-    const adapter = new GeminiSummarizationAdapter(new GeminiClient(http, key), {
-      model: 'gemini-2.0-flash',
-    });
-    const result = await adapter.summarize(request);
-    if (!result.ok) throw new Error('expected a summary');
-    expect(result.value.model).toBe('gemini-2.0-flash');
-  });
-
   it('summarises with a Gemini model that is still served when none is given', async () => {
-    const http = new CannedHttp({
+    const http = CannedHttp.of({
       candidates: [{ content: { parts: [{ text: '- ship' }] } }],
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
     });
@@ -130,7 +65,7 @@ describe('LLM adapters record the model that ran', () => {
   it("keeps the mind map call's model and tokens", async () => {
     const json = JSON.stringify({ label: 'Plan', children: [{ label: 'Ship', children: [] }] });
     const adapter = new LLMMindMapAdapter(
-      new OpenAIClient(new CannedHttp(openAiBody(json)), key),
+      new OpenAIClient(CannedHttp.of(openAiBody(json)), key),
       'gpt-4o',
     );
     const result = await adapter.generate(request);

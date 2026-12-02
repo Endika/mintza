@@ -1,43 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { AudioChunk } from '../../../src/domain/audio/value-objects/AudioChunk';
 import { Language } from '../../../src/domain/language/value-objects/Language';
-import {
-  HttpClient,
-  type HttpRequest,
-  type HttpResponse,
-} from '../../../src/infrastructure/http/HttpClient';
+import { CannedHttp } from '../../fakes/CannedHttp';
 import { OpenAITranscriptionAdapter } from '../../../src/infrastructure/transcription/OpenAITranscriptionAdapter';
 import { OpenAITranscriptionClient } from '../../../src/infrastructure/transcription/OpenAITranscriptionClient';
-import type { AppError } from '../../../src/shared/errors/AppError';
-import { ok, type Result } from '../../../src/shared/result/Result';
 
-class CannedHttp extends HttpClient {
-  readonly sent: HttpRequest[] = [];
-  constructor(private readonly json: () => Promise<unknown>) {
-    super();
-  }
-
-  override send(request: HttpRequest): Promise<Result<HttpResponse, AppError>> {
-    this.sent.push(request);
-    return Promise.resolve(
-      ok({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(''),
-        json: <T>() => this.json() as Promise<T>,
-        blob: () => Promise.resolve(new Blob()),
-      }),
-    );
-  }
-
-  form(): FormData {
-    const body = this.sent[0]?.body;
-    if (!(body instanceof FormData)) throw new Error('expected a multipart body');
-    return body;
-  }
-}
-
-const canned = (body: unknown): CannedHttp => new CannedHttp(() => Promise.resolve(body));
+const canned = (body: unknown): CannedHttp => CannedHttp.of(body);
+const formOf = (http: CannedHttp): FormData => {
+  const body = http.first.body;
+  if (!(body instanceof FormData)) throw new Error('expected a multipart body');
+  return body;
+};
 const key = (): string => 'test-key';
 const audio = new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm;codecs=opus' });
 const reply = {
@@ -51,7 +24,7 @@ describe('OpenAITranscriptionClient', () => {
     const http = canned(reply);
     await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('eu'));
 
-    const form = http.form();
+    const form = formOf(http);
     expect(http.sent[0]?.url).toBe('https://api.openai.com/v1/audio/transcriptions');
     expect(http.sent[0]?.headers).toEqual({ Authorization: 'Bearer test-key' });
     expect(form.get('model')).toBe('gpt-transcribe');
@@ -62,7 +35,7 @@ describe('OpenAITranscriptionClient', () => {
     const http = canned(reply);
     await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('es'));
 
-    const form = http.form();
+    const form = formOf(http);
     expect(form.getAll('languages[]')).toEqual(['es']);
     expect(form.has('language')).toBe(false);
   });
@@ -71,7 +44,7 @@ describe('OpenAITranscriptionClient', () => {
     const http = canned(reply);
     await new OpenAITranscriptionClient(http, key).transcribe(audio, Language.of('en'));
 
-    const form = http.form();
+    const form = formOf(http);
     expect(form.has('include[]')).toBe(false);
     expect(form.has('timestamp_granularities[]')).toBe(false);
   });
@@ -101,7 +74,7 @@ describe('OpenAITranscriptionClient', () => {
   });
 
   it('names an unreadable reply', async () => {
-    const http = new CannedHttp(() => Promise.reject(new SyntaxError('not json')));
+    const http = CannedHttp.unreadable();
     const result = await new OpenAITranscriptionClient(http, key).transcribe(
       audio,
       Language.of('en'),

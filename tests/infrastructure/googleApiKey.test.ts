@@ -1,35 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Language } from '../../src/domain/language/value-objects/Language';
 import { HttpApiKeyValidator } from '../../src/infrastructure/api/HttpApiKeyValidator';
-import {
-  HttpClient,
-  type HttpRequest,
-  type HttpResponse,
-} from '../../src/infrastructure/http/HttpClient';
+import type { HttpRequest } from '../../src/infrastructure/http/HttpClient';
+import { CannedHttp } from '../fakes/CannedHttp';
 import { GeminiClient } from '../../src/infrastructure/llm/GeminiClient';
 import { GoogleSpeechClient } from '../../src/infrastructure/transcription/GoogleSpeechClient';
-import type { AppError } from '../../src/shared/errors/AppError';
-import { ok, type Result } from '../../src/shared/result/Result';
-
-class RecordingHttp extends HttpClient {
-  readonly requests: HttpRequest[] = [];
-  constructor(private readonly body: unknown = {}) {
-    super();
-  }
-  override send(request: HttpRequest): Promise<Result<HttpResponse, AppError>> {
-    this.requests.push(request);
-    const body = this.body;
-    return Promise.resolve(
-      ok({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(JSON.stringify(body)),
-        json: <T>() => Promise.resolve(body as T),
-        blob: () => Promise.resolve(new Blob()),
-      }),
-    );
-  }
-}
 
 const KEY = 'AIza-secret';
 
@@ -44,37 +19,37 @@ const expectKeyInHeaderOnly = (requests: readonly HttpRequest[]): void => {
 
 describe('Google API keys travel in a header, never in the URL', () => {
   it('tests the Gemini key against Gemini only, in x-goog-api-key', async () => {
-    const http = new RecordingHttp();
+    const http = CannedHttp.of();
     await new HttpApiKeyValidator(http).validate('google', KEY);
-    expect(http.requests.map((r) => new URL(r.url).host)).toEqual([
+    expect(http.sent.map((r) => new URL(r.url).host)).toEqual([
       'generativelanguage.googleapis.com',
     ]);
-    expectKeyInHeaderOnly(http.requests);
+    expectKeyInHeaderOnly(http.sent);
   });
 
   it('tests the Speech key against Speech only, in x-goog-api-key', async () => {
-    const http = new RecordingHttp();
+    const http = CannedHttp.of();
     await new HttpApiKeyValidator(http).validate('googleSpeech', KEY);
-    expect(http.requests.map((r) => new URL(r.url).host)).toEqual(['speech.googleapis.com']);
-    expectKeyInHeaderOnly(http.requests);
+    expect(http.sent.map((r) => new URL(r.url).host)).toEqual(['speech.googleapis.com']);
+    expectKeyInHeaderOnly(http.sent);
   });
 
   it('summarizes with Gemini using the header', async () => {
-    const http = new RecordingHttp({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+    const http = CannedHttp.of({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
     await new GeminiClient(http, () => KEY).chat({
       model: 'gemini-2.0-flash',
       system: 'sys',
       user: 'hi',
     });
-    expectKeyInHeaderOnly(http.requests);
+    expectKeyInHeaderOnly(http.sent);
   });
 
   it('transcribes with Google Speech using the header', async () => {
-    const http = new RecordingHttp({ results: [{ alternatives: [{ transcript: 'hola' }] }] });
+    const http = CannedHttp.of({ results: [{ alternatives: [{ transcript: 'hola' }] }] });
     await new GoogleSpeechClient(http, () => KEY).recognize(
       new Blob(['audio'], { type: 'audio/webm' }),
       Language.of('es'),
     );
-    expectKeyInHeaderOnly(http.requests);
+    expectKeyInHeaderOnly(http.sent);
   });
 });
