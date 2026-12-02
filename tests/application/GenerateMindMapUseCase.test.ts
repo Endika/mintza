@@ -20,15 +20,18 @@ describe('GenerateMindMapUseCase', () => {
     expect(m.mindMap?.root.label).toBe('topic');
   });
 
-  it('returns the failure and leaves the meeting without a mind map', async () => {
+  it('returns the failure and keeps the mind map the meeting already had', async () => {
+    const m = meeting();
+    await new GenerateMindMapUseCase(
+      new FakeMindMapPort({ kind: 'success', rootLabel: 'topic' }),
+    ).execute({ meeting: m });
     const port = new FakeMindMapPort({
       kind: 'failure',
       code: 'SUMMARIZATION_FAILED',
       message: 'boom',
     });
-    const m = meeting();
     const result = await new GenerateMindMapUseCase(port).execute({ meeting: m });
     expect(result.ok ? 'ok' : result.error.message).toBe('boom');
-    expect(m.mindMap).toBeUndefined();
+    expect(m.mindMap?.root.label).toBe('topic');
   });
 });
