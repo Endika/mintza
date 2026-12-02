@@ -1,166 +1,142 @@
 import { describe, expect, it } from 'vitest';
-import { LocalStorageConfigRepository } from '../../../src/infrastructure/persistence/LocalStorageConfigRepository';
 import { DEFAULT_CONFIG, type AppConfig } from '../../../src/domain/meeting/ports/ConfigRepository';
+import { LocalStorageConfigRepository } from '../../../src/infrastructure/persistence/LocalStorageConfigRepository';
+import type { AppError } from '../../../src/shared/errors/AppError';
+import type { Result } from '../../../src/shared/result/Result';
+import { failingStorage, memoryStorage, quotaExceeded } from '../../fakes/memoryStorage';
 
-class FakeStorage implements Storage {
-  private readonly map = new Map<string, string>();
-  get length(): number {
-    return this.map.size;
-  }
-  clear(): void {
-    this.map.clear();
-  }
-  getItem(key: string): string | null {
-    return this.map.has(key) ? (this.map.get(key) as string) : null;
-  }
-  key(index: number): string | null {
-    return [...this.map.keys()][index] ?? null;
-  }
-  removeItem(key: string): void {
-    this.map.delete(key);
-  }
-  setItem(key: string, value: string): void {
-    this.map.set(key, value);
-  }
-}
+const KEY = 'mintza:config:v1';
 
-/** setItem must never be called while just reading; this fails the test if it is. */
-class NoWriteStorage extends FakeStorage {
-  seed(key: string, value: string): void {
-    super.setItem(key, value);
-  }
-  override setItem(): never {
-    throw new Error('reading must never write');
-  }
-}
+const config = (): AppConfig => ({
+  language: 'es',
+  defaultTemplate: 'interview',
+  transcriptionQuality: 'premium',
+  summaryQuality: 'cheap',
+  apiKeys: {
+    openai: 'sk-openai',
+    anthropic: 'sk-anthropic',
+    google: 'sk-google',
+    azure: 'sk-azure',
+  },
+  azureRegion: 'francecentral',
+  keepScreenAwake: false,
+});
 
-class ThrowingGetStorage implements Storage {
-  readonly length = 0;
-  clear(): void {}
-  getItem(): never {
-    throw new Error('storage unavailable');
-  }
-  key(): null {
-    return null;
-  }
-  removeItem(): void {}
-  setItem(): void {}
-}
+const seeded = (raw: string): Storage => {
+  const storage = memoryStorage();
+  storage.setItem(KEY, raw);
+  return storage;
+};
 
-class ThrowingSetStorage extends FakeStorage {
-  override setItem(): never {
-    throw new Error('quota exceeded');
-  }
-}
+const valueOf = <T>(result: Result<T, AppError>): T => {
+  if (!result.ok) throw new Error('expected a value');
+  return result.value;
+};
 
-class FullStorage extends FakeStorage {
-  override setItem(): never {
-    throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
-  }
-}
+const failureOf = <T>(result: Result<T, AppError>): AppError => {
+  if (result.ok) throw new Error('expected a failure');
+  return result.error;
+};
 
 describe('LocalStorageConfigRepository', () => {
-  it('returns defaults when nothing is stored yet', async () => {
-    const repo = new LocalStorageConfigRepository(new FakeStorage());
-    const result = await repo.load();
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.value).toEqual(DEFAULT_CONFIG);
-  });
-
-  it('reports a failure instead of crashing on corrupt stored JSON', async () => {
-    const storage = new NoWriteStorage();
-    storage.seed('mintza:config:v1', '{not json');
-    const repo = new LocalStorageConfigRepository(storage);
-    const result = await repo.load();
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.code).toBe('STORAGE_FAILED');
-  });
-
-  it('never writes while loading, whether missing or corrupt', async () => {
-    const storage = new NoWriteStorage();
-    await expect(new LocalStorageConfigRepository(storage).load()).resolves.toMatchObject({
-      ok: true,
+  describe('loading', () => {
+    it.each([
+      ['nothing stored', undefined],
+      ['an empty string', ''],
+    ])('returns the defaults for %s', async (_label, raw) => {
+      const storage = raw === undefined ? memoryStorage() : seeded(raw);
+      expect(valueOf(await new LocalStorageConfigRepository(storage).load())).toEqual(
+        DEFAULT_CONFIG,
+      );
     });
-    storage.seed('mintza:config:v1', 'not json');
-    await expect(new LocalStorageConfigRepository(storage).load()).resolves.toMatchObject({
-      ok: false,
+
+    it('fills what an older version did not store with the defaults', async () => {
+      const loaded = valueOf(
+        await new LocalStorageConfigRepository(seeded('{"language":"eu"}')).load(),
+      );
+      expect(loaded).toEqual({ ...DEFAULT_CONFIG, language: 'eu', apiKeys: {} });
+    });
+
+    it('reports corrupt JSON as a storage failure with the cause', async () => {
+      const error = failureOf(await new LocalStorageConfigRepository(seeded('{not json')).load());
+      expect([error.code, error.reason, error.message]).toEqual([
+        'STORAGE_FAILED',
+        'storage_unavailable',
+        'Failed to load configuration',
+      ]);
+      expect(error.cause).toBeInstanceOf(SyntaxError);
+    });
+
+    it('reports blocked storage the same way', async () => {
+      const storage = failingStorage({ getItem: new Error('blocked') });
+      expect(failureOf(await new LocalStorageConfigRepository(storage).load()).code).toBe(
+        'STORAGE_FAILED',
+      );
+    });
+
+    it('never writes while loading, whether missing or corrupt', async () => {
+      for (const raw of [undefined, 'not json']) {
+        const storage = raw === undefined ? memoryStorage() : seeded(raw);
+        storage.setItem = () => {
+          throw new Error('reading must never write');
+        };
+        await new LocalStorageConfigRepository(storage).load();
+      }
+    });
+
+    it('loads a literal snapshot of the current on-disk format back complete (format guard)', async () => {
+      // Pinned to today's on-disk shape: renaming a field in both save and load without a
+      // migration must break this test, not just round-trip clean.
+      const snapshot =
+        '{"language":"es","defaultTemplate":"interview","transcriptionQuality":"premium",' +
+        '"summaryQuality":"cheap","apiKeys":{"openai":"sk-openai","anthropic":"sk-anthropic",' +
+        '"google":"sk-google","azure":"sk-azure"},"azureRegion":"francecentral","keepScreenAwake":false}';
+      const loaded = valueOf(await new LocalStorageConfigRepository(seeded(snapshot)).load());
+      expect(loaded).toEqual(config());
     });
   });
 
-  it('treats a throwing getItem as a reported failure, without crashing', async () => {
-    const repo = new LocalStorageConfigRepository(new ThrowingGetStorage());
-    const result = await repo.load();
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.code).toBe('STORAGE_FAILED');
+  describe('saving', () => {
+    it('loads back what the real save path wrote, complete (format guard)', async () => {
+      const storage = memoryStorage();
+      await new LocalStorageConfigRepository(storage).save(config());
+      expect(valueOf(await new LocalStorageConfigRepository(storage).load())).toEqual(config());
+    });
+
+    it('says the storage is full when the browser runs out of quota', async () => {
+      const storage = failingStorage({ setItem: quotaExceeded() });
+      const error = failureOf(await new LocalStorageConfigRepository(storage).save(config()));
+      expect([error.code, error.reason, error.message]).toEqual([
+        'STORAGE_FAILED',
+        'storage_full',
+        'Failed to save configuration',
+      ]);
+    });
+
+    it('says the storage is unavailable for any other failure', async () => {
+      const storage = failingStorage({ setItem: new Error('blocked') });
+      const error = failureOf(await new LocalStorageConfigRepository(storage).save(config()));
+      expect(error.reason).toBe('storage_unavailable');
+    });
   });
 
-  it('loads back a fixture built via the real save path, complete (format guard)', async () => {
-    const storage = new FakeStorage();
-    const config: AppConfig = {
-      language: 'es',
-      defaultTemplate: 'interview',
-      transcriptionQuality: 'premium',
-      summaryQuality: 'cheap',
-      apiKeys: {
-        openai: 'sk-openai',
-        anthropic: 'sk-anthropic',
-        google: 'sk-google',
-        azure: 'sk-azure',
-      },
-      azureRegion: 'francecentral',
-      keepScreenAwake: false,
-    };
-    const writer = new LocalStorageConfigRepository(storage);
-    const saved = await writer.save(config);
-    expect(saved.ok).toBe(true);
+  describe('clearing', () => {
+    it('removes the stored configuration', async () => {
+      const storage = seeded('{"language":"eu"}');
+      const repo = new LocalStorageConfigRepository(storage);
+      expect((await repo.clear()).ok).toBe(true);
+      expect(storage.getItem(KEY)).toBeNull();
+      expect(valueOf(await repo.load())).toEqual(DEFAULT_CONFIG);
+    });
 
-    const reader = new LocalStorageConfigRepository(storage);
-    const loaded = await reader.load();
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.value).toEqual(config);
-  });
-
-  it('loads a literal snapshot of the current on-disk format back complete (format guard)', async () => {
-    // Pinned to today's on-disk shape: renaming a field in both save and load without a
-    // migration must break this test, not just round-trip clean.
-    const storage = new FakeStorage();
-    const snapshotJson =
-      '{"language":"es","defaultTemplate":"interview","transcriptionQuality":"premium",' +
-      '"summaryQuality":"cheap","apiKeys":{"openai":"sk-openai","anthropic":"sk-anthropic",' +
-      '"google":"sk-google","azure":"sk-azure"},"azureRegion":"francecentral","keepScreenAwake":false}';
-    storage.setItem('mintza:config:v1', snapshotJson);
-
-    const loaded = await new LocalStorageConfigRepository(storage).load();
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    expect(loaded.value).toEqual(JSON.parse(snapshotJson) as AppConfig);
-  });
-
-  it('reports a failed save instead of throwing or claiming success', async () => {
-    const repo = new LocalStorageConfigRepository(new ThrowingSetStorage());
-    const result = await repo.save(DEFAULT_CONFIG);
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.code).toBe('STORAGE_FAILED');
-  });
-
-  it('says the storage is full when the browser runs out of quota', async () => {
-    const result = await new LocalStorageConfigRepository(new FullStorage()).save(DEFAULT_CONFIG);
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.reason).toBe('storage_full');
-  });
-
-  it('says the storage is unavailable for any other failure', async () => {
-    const saved = await new LocalStorageConfigRepository(new ThrowingSetStorage()).save(
-      DEFAULT_CONFIG,
-    );
-    const loaded = await new LocalStorageConfigRepository(new ThrowingGetStorage()).load();
-    expect(saved.ok || saved.error.reason).toBe('storage_unavailable');
-    expect(loaded.ok || loaded.error.reason).toBe('storage_unavailable');
+    it('reports a failure to clear', async () => {
+      const storage = failingStorage({ removeItem: new Error('blocked') });
+      const error = failureOf(await new LocalStorageConfigRepository(storage).clear());
+      expect([error.code, error.reason, error.message]).toEqual([
+        'STORAGE_FAILED',
+        'storage_unavailable',
+        'Failed to clear configuration',
+      ]);
+    });
   });
 });
