@@ -5,6 +5,14 @@
 
 * **recording:** preserve final chunk, render markdown summaries, show mic level ([de00ac2](https://github.com/Endika/mintza/commit/de00ac25cee3ed177625fd2da801697514272c50))
 
+## [1.26.1](https://github.com/Endika/mintza/compare/v1.26.0...v1.26.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* show an unknown model id as it is instead of an inherited property ([417bfbe](https://github.com/Endika/mintza/commit/417bfbed27b9a71e7d384730dc12cf845e50d70e))
+* stop pricing models and providers named like inherited properties ([ecd8e8c](https://github.com/Endika/mintza/commit/ecd8e8ce46ce60de7a6d3a7179adad01e5bfd298))
+
 ## [1.26.0](https://github.com/Endika/mintza/compare/v1.25.0...v1.26.0) (2026-11-27)
 
 
