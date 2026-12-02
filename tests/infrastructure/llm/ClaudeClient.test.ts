@@ -3,41 +3,14 @@ import { Language } from '../../../src/domain/language/value-objects/Language';
 import { Template } from '../../../src/domain/meeting/value-objects/Template';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
 import { HttpApiKeyValidator } from '../../../src/infrastructure/api/HttpApiKeyValidator';
-import {
-  HttpClient,
-  type HttpRequest,
-  type HttpResponse,
-} from '../../../src/infrastructure/http/HttpClient';
 import { ClaudeClient } from '../../../src/infrastructure/llm/ClaudeClient';
 import { ClaudeSummarizationAdapter } from '../../../src/infrastructure/llm/ClaudeSummarizationAdapter';
 import { SummarizationChainAdapter } from '../../../src/infrastructure/llm/SummarizationChainAdapter';
 import { reasonText } from '../../../src/presentation/i18n/errorText';
 import { Translator } from '../../../src/presentation/i18n/Translator';
 import { PRICING } from '../../../src/shared/constants/pricing';
-import type { AppError } from '../../../src/shared/errors/AppError';
-import { ok, type Result } from '../../../src/shared/result/Result';
+import { CannedHttp } from '../../fakes/CannedHttp';
 import { FakeSummarizationPort } from '../../fakes/FakeSummarizationPort';
-
-class CannedHttp extends HttpClient {
-  readonly sent: HttpRequest[] = [];
-  constructor(private readonly body: unknown) {
-    super();
-  }
-
-  override send(request: HttpRequest): Promise<Result<HttpResponse, AppError>> {
-    this.sent.push(request);
-    const body = this.body;
-    return Promise.resolve(
-      ok({
-        status: 200,
-        headers: new Headers(),
-        text: () => Promise.resolve(JSON.stringify(body)),
-        json: <T>() => Promise.resolve(body as T),
-        blob: () => Promise.resolve(new Blob()),
-      }),
-    );
-  }
-}
 
 const key = (): string => 'test-key';
 const request = {
@@ -57,14 +30,14 @@ const sentBody = (http: CannedHttp): Record<string, unknown> =>
   JSON.parse(http.sent[0]?.body as string) as Record<string, unknown>;
 
 const summarise = async (body: unknown): Promise<CannedHttp> => {
-  const http = new CannedHttp(body);
+  const http = CannedHttp.of(body);
   await new ClaudeSummarizationAdapter(new ClaudeClient(http, key)).summarize(request);
   return http;
 };
 
 describe('Claude summaries on Sonnet 5.5', () => {
   it('asks for claude-sonnet-5-5 and stamps the summary with it', async () => {
-    const http = new CannedHttp(answer);
+    const http = CannedHttp.of(answer);
     const result = await new ClaudeSummarizationAdapter(new ClaudeClient(http, key)).summarize(
       request,
     );
@@ -101,7 +74,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   });
 
   it('builds the text only from text blocks', async () => {
-    const http = new CannedHttp({
+    const http = CannedHttp.of({
       ...answer,
       content: [
         { type: 'thinking', thinking: '', signature: 'sig' },
@@ -120,7 +93,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   });
 
   it('turns a refusal into a failure the chain can fall through', async () => {
-    const http = new CannedHttp({
+    const http = CannedHttp.of({
       ...answer,
       stop_reason: 'refusal',
       stop_details: { type: 'refusal', category: 'general_harms', explanation: null },
@@ -133,7 +106,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   });
 
   it('turns a reply cut off at max_tokens into a failure', async () => {
-    const http = new CannedHttp({
+    const http = CannedHttp.of({
       ...answer,
       stop_reason: 'max_tokens',
       content: [{ type: 'text', text: '- ship on Mon' }],
@@ -147,7 +120,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
     'moves on to the next provider when Claude stops at %s',
     async (stopReason) => {
       const claude = new ClaudeSummarizationAdapter(
-        new ClaudeClient(new CannedHttp({ ...answer, stop_reason: stopReason, content: [] }), key),
+        new ClaudeClient(CannedHttp.of({ ...answer, stop_reason: stopReason, content: [] }), key),
       );
       const next = new FakeSummarizationPort({
         kind: 'success',
@@ -167,7 +140,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   it('keeps each refusal in the attempts when every provider fails', async () => {
     const refusing = (): ClaudeSummarizationAdapter =>
       new ClaudeSummarizationAdapter(
-        new ClaudeClient(new CannedHttp({ ...answer, stop_reason: 'refusal', content: [] }), key),
+        new ClaudeClient(CannedHttp.of({ ...answer, stop_reason: 'refusal', content: [] }), key),
       );
     const chain = new SummarizationChainAdapter(() => [
       { name: 'Claude', port: refusing() },
@@ -190,7 +163,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   });
 
   it('checks an Anthropic key by listing models, without a paid call', async () => {
-    const http = new CannedHttp({ data: [] });
+    const http = CannedHttp.of({ data: [] });
     const result = await new HttpApiKeyValidator(http).validate('anthropic', 'sk-ant-key');
     if (!result.ok) throw new Error('validation should produce checks');
     expect(result.value.checks).toEqual([{ service: 'Anthropic', ok: true }]);
