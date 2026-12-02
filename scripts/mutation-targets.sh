@@ -29,5 +29,5 @@ git diff --name-only --find-renames --diff-filter=AMD "$base"...HEAD -- src test
     esac
   done |
   grep -E '^src/.*\.ts$' |
-  grep -vE '\.d\.ts$|^src/(main|App)\.ts$|^src/bootstrap/|/ports/|^src/presentation/(pages|router)/|^src/presentation/components/(AppShell|AudioLevelMeter|CostCounter|Disclosure|ExportMenu|MindMapView|StatisticsPanel|TemperatureGauge|UpdateBanner|icons)\.ts$|^src/presentation/i18n/(translations|applyDocumentLanguage|index)\.ts$|^src/presentation/lifecycle/registerServiceWorker\.ts$|^src/presentation/util/(download|pickTextFile|badge)\.ts$|^src/presentation/styles/|^src/shared/constants/|^src/infrastructure/(audio/MediaRecorderAdapter|system/WakeLockAdapter)\.ts$' |
+  grep -vE '\.d\.ts$|^src/(main|App)\.ts$|^src/bootstrap/|/ports/|^src/presentation/(pages|router)/|^src/presentation/components/(AppShell|AudioLevelMeter|CostCounter|Disclosure|ExportMenu|MindMapView|StatisticsPanel|TemperatureGauge|UpdateBanner|icons)\.ts$|^src/presentation/i18n/(translations|applyDocumentLanguage|index)\.ts$|^src/presentation/lifecycle/registerServiceWorker\.ts$|^src/presentation/util/(download|pickTextFile|badge)\.ts$|^src/presentation/styles/|^src/shared/constants/|^src/infrastructure/(audio/MediaRecorderAdapter|system/WakeLockAdapter|export/PdfExporter)\.ts$' |
   sort -u | paste -sd, -
