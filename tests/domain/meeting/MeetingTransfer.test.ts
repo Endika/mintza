@@ -219,9 +219,25 @@ describe('meeting transfer', () => {
     expect(imported.state.endedAt).toEqual(new Date('2026-05-21T10:00:12Z'));
   });
 
-  it('keeps the end the file states even when the duration differs', () => {
+  it('keeps the end the file states and counts the gap to the duration as paused', () => {
     const paused = parsed(withField('durationMs', 1000));
     expect(paused.state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
+    expect(paused.state.totalPausedMs).toBe(8000);
+    expect(parsed(withField('durationMs', 20_000)).state.totalPausedMs).toBe(0);
+  });
+
+  it('brings back the duration of a meeting that was paused', () => {
+    const template = Template.work();
+    const meeting = Meeting.start({
+      template,
+      language: Language.of('en'),
+      now: new Date('2026-05-21T10:00:00Z'),
+    });
+    meeting.pause(new Date('2026-05-21T10:00:02Z'));
+    meeting.resume(new Date('2026-05-21T10:00:05Z'));
+    meeting.finish(new Date('2026-05-21T10:00:09Z'));
+    const imported = Meeting.restore({ ...parsed(serializeMeeting(meeting)).state, template });
+    expect(imported.durationMs).toBe(6000);
   });
 
   it('ends a meeting without a usable duration at its last segment', () => {
@@ -229,6 +245,7 @@ describe('meeting transfer', () => {
     expect(parsed(JSON.stringify(file)).state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
     const bad = parsed(JSON.stringify({ ...file, durationMs: -5 }));
     expect(bad.state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
+    expect(bad.state.totalPausedMs).toBe(0);
     const text = parsed(JSON.stringify({ ...file, durationMs: '5000' }));
     expect(text.state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
     const infinite = JSON.stringify({ ...file, durationMs: 7 }).replace(

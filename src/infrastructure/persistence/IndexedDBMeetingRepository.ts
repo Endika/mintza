@@ -64,6 +64,8 @@ interface PersistedMeeting {
   readonly language: 'es' | 'en' | 'eu';
   readonly startedAt: string;
   readonly endedAt?: string;
+  /** Absent on records saved before pauses were kept. */
+  readonly pausedMs?: number;
   readonly segments: PersistedSegment[];
   readonly summaries: PersistedSummary[];
   readonly temperature?: number;
@@ -164,7 +166,12 @@ const toListItem = (r: PersistedMeeting): MeetingListItem => ({
   id: MeetingId.restore(r.id),
   title: r.title,
   startedAt: new Date(r.startedAt),
-  durationMs: r.endedAt ? new Date(r.endedAt).getTime() - new Date(r.startedAt).getTime() : 0,
+  durationMs: r.endedAt
+    ? Math.max(
+        0,
+        new Date(r.endedAt).getTime() - new Date(r.startedAt).getTime() - (r.pausedMs ?? 0),
+      )
+    : 0,
   templateKind: r.template,
   starred: r.starred,
   imported: r.importedAt !== undefined,
@@ -177,6 +184,7 @@ const toPersisted = (meeting: Meeting): PersistedMeeting => ({
   language: meeting.language.code,
   startedAt: meeting.startedAt.toISOString(),
   ...(meeting.endedAt ? { endedAt: meeting.endedAt.toISOString() } : {}),
+  ...(meeting.pausedMs > 0 ? { pausedMs: meeting.pausedMs } : {}),
   segments: meeting.segments.map((s) => ({
     id: s.id,
     startMs: s.startMs,
@@ -276,6 +284,6 @@ const fromPersisted = (p: PersistedMeeting, template: Template): Meeting => {
     starred: p.starred,
     tags: [...p.tags],
     ...(p.importedAt ? { importedAt: new Date(p.importedAt) } : {}),
-    totalPausedMs: 0,
+    totalPausedMs: p.pausedMs ?? 0,
   });
 };

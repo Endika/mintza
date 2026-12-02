@@ -132,10 +132,19 @@ export class Meeting {
   get durationMs(): number {
     const end = this.state.endedAt ?? new Date();
     const elapsed = end.getTime() - this.state.startedAt.getTime();
+    return Math.max(0, elapsed - this.pausedUntil(end));
+  }
+
+  /** Time spent paused, a pause still open at the end included. */
+  get pausedMs(): number {
+    return this.pausedUntil(this.state.endedAt ?? new Date());
+  }
+
+  private pausedUntil(end: Date): number {
     const pendingPaused = this.state.pausedAt
       ? Math.max(0, end.getTime() - this.state.pausedAt.getTime())
       : 0;
-    return Math.max(0, elapsed - this.state.totalPausedMs - pendingPaused);
+    return this.state.totalPausedMs + pendingPaused;
   }
 
   rename(title: string): void {
