@@ -14,8 +14,8 @@
     "type:check": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"src/**/*.{ts,css}\" \"test/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"tests/**/*.ts\"",
     "prepare": "husky"
   },
   "devDependencies": {
