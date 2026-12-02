@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { Language } from '../../../src/domain/language/value-objects/Language';
@@ -40,10 +40,6 @@ describe('IndexedDBMeetingRepository', () => {
     repo = new IndexedDBMeetingRepository(new IDBFactory());
   });
 
-  afterEach(() => {
-    // fake-indexeddb does not need explicit teardown when a fresh factory is used per test.
-  });
-
   it('round-trips a meeting with summaries, temperature and mind map', async () => {
     const meeting = Meeting.start({
       template: Template.work(),
@@ -83,6 +79,7 @@ describe('IndexedDBMeetingRepository', () => {
     if (!loaded.ok || !loaded.value) throw new Error('expected meeting');
 
     const restored = loaded.value;
+    expect(restored.template.kind).toBe('work');
     expect(restored.summaries.size).toBe(1);
     expect(restored.temperature?.value).toBeCloseTo(0.42);
     expect(restored.mindMap?.root.label).toBe('root');
@@ -340,9 +337,263 @@ describe('IndexedDBMeetingRepository', () => {
     );
   });
 
-  it('says the storage is unavailable when the browser refuses IndexedDB', async () => {
-    const listed = await new IndexedDBMeetingRepository(new RefusingIDBFactory()).list();
-    expect(listed.ok || listed.error.reason).toBe('storage_unavailable');
+  describe('when the browser refuses IndexedDB', () => {
+    const refusing = (): IndexedDBMeetingRepository =>
+      new IndexedDBMeetingRepository(new RefusingIDBFactory());
+    const id = (): MeetingId => MeetingId.restore('0b5c2f1e-7a3d-4c8e-9f21-6d4b8a1c3e57');
+
+    it.each([
+      ['save', (r: IndexedDBMeetingRepository) => r.save(plainMeeting()), 'Failed to save meeting'],
+      ['load', (r: IndexedDBMeetingRepository) => r.findById(id()), 'Failed to load meeting'],
+      ['list', (r: IndexedDBMeetingRepository) => r.list(), 'Failed to list meetings'],
+      ['delete', (r: IndexedDBMeetingRepository) => r.delete(id()), 'Failed to delete meeting'],
+      ['clear', (r: IndexedDBMeetingRepository) => r.clearAll(), 'Failed to clear meetings'],
+    ])('says so when it tries to %s', async (_name, act, message) => {
+      const result = await act(refusing());
+      if (result.ok) throw new Error('expected a failure');
+      expect(result.error.code).toBe('STORAGE_FAILED');
+      expect(result.error.reason).toBe('storage_unavailable');
+      expect(result.error.message).toBe(message);
+      expect(result.error.cause).toBeInstanceOf(DOMException);
+    });
+  });
+
+  describe('the database it creates', () => {
+    it('keeps meetings by id and indexes them by start, template and star', async () => {
+      const factory = new IDBFactory();
+      await new IndexedDBMeetingRepository(factory).list();
+      const db = await openRaw(factory);
+      const store = db.transaction('meetings').objectStore('meetings');
+      expect(store.keyPath).toBe('id');
+      expect([...store.indexNames].sort()).toEqual(['starred', 'startedAt', 'template']);
+      for (const name of ['starred', 'startedAt', 'template']) {
+        expect(store.index(name).keyPath).toBe(name);
+      }
+      db.close();
+    });
+
+    it('opens the database once however many calls it serves', async () => {
+      const factory = new IDBFactory();
+      const open = vi.spyOn(factory, 'open');
+      const shared = new IndexedDBMeetingRepository(factory);
+      await shared.list();
+      await shared.save(plainMeeting());
+      await shared.list();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('what is stored', () => {
+    it('stores a meeting with every optional field as plain data', async () => {
+      const factory = new IDBFactory();
+      const full = fullMeeting();
+      await new IndexedDBMeetingRepository(factory).save(full);
+
+      expect(await rawRecords(factory)).toStrictEqual([
+        {
+          id: full.id.value,
+          title: 'Weekly',
+          template: 'work',
+          language: 'en',
+          startedAt: '2026-05-21T10:00:00.000Z',
+          endedAt: '2026-05-21T10:30:00.000Z',
+          segments: [
+            {
+              id: 's1',
+              startMs: 0,
+              endMs: 30_000,
+              text: 'hello team',
+              provider: 'google',
+              confidence: 0,
+            },
+          ],
+          summaries: [
+            {
+              kind: 'decisions',
+              content: '- ship',
+              tokensIn: 10,
+              tokensOut: 5,
+              provider: 'openai',
+              model: 'gpt-4o',
+              generatedAt: '2026-05-21T10:05:00.000Z',
+            },
+          ],
+          temperature: 0.5,
+          mindMap: { label: 'root', children: [{ label: 'a', children: [] }] },
+          mindMapUsage: { model: 'gpt-4o', tokensIn: 900, tokensOut: 300 },
+          costMicroUsd: 1_500_000,
+          starred: true,
+          tags: ['q3', 'planning'],
+          importedAt: '2026-06-01T08:00:00.000Z',
+        },
+      ]);
+    });
+
+    it('stores a bare meeting without any optional field', async () => {
+      const factory = new IDBFactory();
+      const bare = plainMeeting();
+      await new IndexedDBMeetingRepository(factory).save(bare);
+
+      expect(await rawRecords(factory)).toStrictEqual([
+        {
+          id: bare.id.value,
+          title: bare.title,
+          template: 'generic',
+          language: 'es',
+          startedAt: '2026-05-21T11:00:00.000Z',
+          segments: [{ id: 's1', startMs: 0, endMs: 10_000, text: 'hola', provider: 'whisper' }],
+          summaries: [],
+          costMicroUsd: 0,
+          starred: false,
+          tags: [],
+        },
+      ]);
+    });
+
+    it('stores a mind map without usage as just its tree', async () => {
+      const factory = new IDBFactory();
+      const meeting = plainMeeting();
+      meeting.setMindMap(new MindMap(new MindMapNode('root', [])));
+      await new IndexedDBMeetingRepository(factory).save(meeting);
+      const [record] = await rawRecords(factory);
+      expect(record).toHaveProperty('mindMap', { label: 'root', children: [] });
+      expect(record).not.toHaveProperty('mindMapUsage');
+    });
+  });
+
+  describe('what is loaded', () => {
+    it('restores every field of a full meeting', async () => {
+      const full = fullMeeting();
+      await repo.save(full);
+      const loaded = await repo.findById(full.id);
+      if (!loaded.ok || !loaded.value) throw new Error('expected meeting');
+      const m = loaded.value;
+
+      expect([m.title, m.language.code, m.starred, [...m.tags]]).toEqual([
+        'Weekly',
+        'en',
+        true,
+        ['q3', 'planning'],
+      ]);
+      expect(m.startedAt).toEqual(new Date('2026-05-21T10:00:00Z'));
+      expect(m.endedAt).toEqual(new Date('2026-05-21T10:30:00Z'));
+      expect(m.importedAt).toEqual(new Date('2026-06-01T08:00:00Z'));
+      expect(m.temperature?.value).toBe(0.5);
+      expect(m.cost.microUsd).toBe(1_500_000);
+      expect(m.segments[0]?.confidence).toBe(0);
+      expect(m.segments[0]?.provider).toBe('google');
+      expect(m.summaries.get('decisions')?.generatedAt).toEqual(new Date('2026-05-21T10:05:00Z'));
+      expect(m.summaries.get('decisions')?.model).toBe('gpt-4o');
+    });
+
+    it('leaves an unfinished, unimported meeting without those dates', async () => {
+      const meeting = plainMeeting();
+      await repo.save(meeting);
+      const loaded = await repo.findById(meeting.id);
+      if (!loaded.ok || !loaded.value) throw new Error('expected meeting');
+      expect(loaded.value.endedAt).toBeUndefined();
+      expect(loaded.value.importedAt).toBeUndefined();
+      expect(loaded.value.segments[0]?.confidence).toBeUndefined();
+    });
+
+    it('does not share its tags with the stored record', async () => {
+      const meeting = fullMeeting();
+      await repo.save(meeting);
+      const loaded = await repo.findById(meeting.id);
+      if (!loaded.ok || !loaded.value) throw new Error('expected meeting');
+      expect(loaded.value.tags).toEqual(['q3', 'planning']);
+      expect(loaded.value.tags).not.toBe(meeting.tags);
+    });
+
+    it('answers null for a meeting that is not there', async () => {
+      const loaded = await repo.findById(MeetingId.generate());
+      expect(loaded.ok && loaded.value).toBeNull();
+    });
+
+    it('skips a stored summary of a kind this version does not know', async () => {
+      const factory = new IDBFactory();
+      repo = new IndexedDBMeetingRepository(factory);
+      await repo.list();
+      const id = '0b5c2f1e-7a3d-4c8e-9f21-6d4b8a1c3e57';
+      const summary = (kind: string): object => ({
+        kind,
+        content: '-',
+        tokensIn: 1,
+        tokensOut: 1,
+        provider: 'openai',
+        generatedAt: '2026-01-10T09:31:00.000Z',
+      });
+      await putRaw(factory, {
+        ...storedRecord(id),
+        summaries: [summary('from_the_future'), summary('decisions')],
+      });
+
+      const loaded = await repo.findById(MeetingId.restore(id));
+      if (!loaded.ok || !loaded.value) throw new Error('expected meeting');
+      expect([...loaded.value.summaries.keys()]).toEqual(['decisions']);
+    });
+
+    it('fails to load a record it cannot read, without touching the others', async () => {
+      const factory = new IDBFactory();
+      repo = new IndexedDBMeetingRepository(factory);
+      await repo.list();
+      const id = '0b5c2f1e-7a3d-4c8e-9f21-6d4b8a1c3e57';
+      await putRaw(factory, { ...storedRecord(id), language: 'xx' });
+
+      const loaded = await repo.findById(MeetingId.restore(id));
+      if (loaded.ok) throw new Error('expected a failure');
+      expect(loaded.error.message).toBe('Failed to load meeting');
+      expect((await repo.list()).ok).toBe(true);
+    });
+  });
+
+  describe('listing', () => {
+    it('lists the newest first with what the history shows', async () => {
+      const older = plainMeeting('2026-05-01T09:00:00Z', 'older');
+      const newer = fullMeeting();
+      const newest = plainMeeting('2026-06-30T09:00:00Z', 'newest');
+      for (const m of [older, newest, newer]) await repo.save(m);
+
+      const listed = await repo.list();
+      if (!listed.ok) throw new Error('expected a list');
+      expect(listed.value.map((m) => m.title)).toEqual(['newest', 'Weekly', 'older']);
+      expect(listed.value[1]).toEqual({
+        id: newer.id,
+        title: 'Weekly',
+        startedAt: new Date('2026-05-21T10:00:00Z'),
+        durationMs: 30 * 60_000,
+        templateKind: 'work',
+        starred: true,
+        imported: true,
+      });
+      expect(listed.value[0]?.durationMs).toBe(0);
+    });
+
+    it('lists nothing for an empty database', async () => {
+      const listed = await repo.list();
+      expect(listed.ok && listed.value).toEqual([]);
+    });
+  });
+
+  describe('deleting', () => {
+    it('removes one meeting and keeps the rest', async () => {
+      const [keep, drop] = [plainMeeting('2026-05-01T09:00:00Z', 'keep'), plainMeeting()];
+      await repo.save(keep);
+      await repo.save(drop);
+
+      expect((await repo.delete(drop.id)).ok).toBe(true);
+      const listed = await repo.list();
+      expect(listed.ok && listed.value.map((m) => m.title)).toEqual(['keep']);
+    });
+
+    it('clears them all', async () => {
+      await repo.save(plainMeeting());
+      await repo.save(plainMeeting('2026-05-01T09:00:00Z', 'other'));
+
+      expect((await repo.clearAll()).ok).toBe(true);
+      const listed = await repo.list();
+      expect(listed.ok && listed.value).toEqual([]);
+    });
   });
 });
 
@@ -359,4 +610,99 @@ const putRaw = (factory: IDBFactory, record: object): Promise<void> =>
       tx.onerror = () => reject(tx.error ?? new Error('put failed'));
     };
     open.onerror = () => reject(open.error ?? new Error('open failed'));
+  });
+
+const openRaw = (factory: IDBFactory): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const open = factory.open('mintza-db', 1);
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error ?? new Error('open failed'));
+  });
+
+const rawRecords = async (factory: IDBFactory): Promise<unknown[]> => {
+  const db = await openRaw(factory);
+  const request = db.transaction('meetings').objectStore('meetings').getAll();
+  const records = await new Promise<unknown[]>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result as unknown[]);
+    request.onerror = () => reject(request.error ?? new Error('read failed'));
+  });
+  db.close();
+  return records;
+};
+
+const storedRecord = (id: string): Record<string, unknown> => ({
+  id,
+  title: 'Stored',
+  template: 'work',
+  language: 'en',
+  startedAt: '2026-01-10T09:00:00.000Z',
+  segments: [],
+  summaries: [],
+  costMicroUsd: 0,
+  starred: false,
+  tags: [],
+});
+
+const plainMeeting = (startedAt = '2026-05-21T11:00:00Z', title?: string): Meeting => {
+  const meeting = Meeting.start({
+    template: Template.generic(),
+    language: Language.of('es'),
+    now: new Date(startedAt),
+  });
+  if (title) meeting.rename(title);
+  meeting.appendSegment(
+    new TranscriptSegment({
+      id: 's1',
+      startMs: 0,
+      endMs: 10_000,
+      text: TranscriptText.of('hola'),
+      provider: 'whisper',
+    }),
+  );
+  return meeting;
+};
+
+const fullMeeting = (): Meeting =>
+  Meeting.restore({
+    id: MeetingId.generate(),
+    title: 'Weekly',
+    template: Template.work(),
+    language: Language.of('en'),
+    startedAt: new Date('2026-05-21T10:00:00Z'),
+    endedAt: new Date('2026-05-21T10:30:00Z'),
+    segments: [
+      new TranscriptSegment({
+        id: 's1',
+        startMs: 0,
+        endMs: 30_000,
+        text: TranscriptText.of('hello team'),
+        provider: 'google',
+        confidence: 0,
+      }),
+    ],
+    summaries: new Map([
+      [
+        'decisions',
+        new Summary({
+          kind: 'decisions',
+          content: '- ship',
+          tokensIn: TokenCount.of(10),
+          tokensOut: TokenCount.of(5),
+          provider: 'openai',
+          model: 'gpt-4o',
+          generatedAt: new Date('2026-05-21T10:05:00Z'),
+        }),
+      ],
+    ]),
+    temperature: TemperatureScore.of(0.5),
+    mindMap: new MindMap(new MindMapNode('root', [new MindMapNode('a', [])]), {
+      model: 'gpt-4o',
+      tokensIn: TokenCount.of(900),
+      tokensOut: TokenCount.of(300),
+    }),
+    cost: Money.fromUsd(1.5),
+    starred: true,
+    tags: ['q3', 'planning'],
+    importedAt: new Date('2026-06-01T08:00:00Z'),
+    totalPausedMs: 0,
   });
