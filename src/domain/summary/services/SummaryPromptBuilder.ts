@@ -1,4 +1,5 @@
-import type { Language, LanguageCode } from '../../language/value-objects/Language';
+import { promptLanguageName } from '../../language/promptLanguageName';
+import type { Language } from '../../language/value-objects/Language';
 import type { Template } from '../../meeting/value-objects/Template';
 import type { TranscriptText } from '../../transcription/value-objects/TranscriptText';
 import { defaultInstructionFor } from './SummaryDefaults';
@@ -16,15 +17,9 @@ export interface SummaryPromptInput {
   readonly transcript: TranscriptText;
 }
 
-const LANGUAGE_NAMES: Record<LanguageCode, string> = {
-  es: 'Spanish',
-  en: 'English',
-  eu: 'Basque (Euskara)',
-};
-
 export class SummaryPromptBuilder {
   build(input: SummaryPromptInput): SummaryPrompt {
-    const langName = LANGUAGE_NAMES[input.language.code];
+    const langName = promptLanguageName(input.language);
     const instruction = input.template.promptFor(input.kind, defaultInstructionFor(input.kind));
     const system =
       `You are an expert assistant analyzing ${input.template.systemRole}. ` +
