@@ -50,7 +50,12 @@ describe('FinalizeMeetingUseCase', () => {
     expect(output.summarySuccessCount).toBe(2);
     expect(output.summaryFailureCount).toBe(0);
     expect(output.mindMap?.root.label).toBe('topic');
-    expect(output.saveError).toBeUndefined();
+    expect(output).not.toHaveProperty('saveError');
+    expect(output).not.toHaveProperty('mindMapError');
+    expect(output.summariesSaved).toBe(true);
+    expect(mindMap.calls).toEqual([
+      { transcript: meeting.fullText(), template: meeting.template, language: meeting.language },
+    ]);
     expect(repo.saves).toHaveLength(2);
     const stored = await repo.findById(meeting.id);
     expect(stored.ok && stored.value?.summaries.size).toBe(2);
@@ -161,6 +166,7 @@ describe('FinalizeMeetingUseCase', () => {
 
     expect(output.summarySuccessCount).toBe(1);
     expect(output.mindMapError?.message).toBe('boom');
+    expect(output.summariesSaved).toBe(true);
     expect(repo.saves).toHaveLength(1);
     const stored = await repo.findById(meeting.id);
     expect(stored.ok && stored.value?.summaries.size).toBe(1);
