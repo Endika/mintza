@@ -30,12 +30,16 @@ interface GoogleErrorBody {
 }
 
 /** The reasons and status Google puts in an error body, e.g. API_KEY_SERVICE_BLOCKED. */
-const googleErrorMarkers = (body: string): ReadonlySet<unknown> => {
+const googleErrorMarkers = (body: string): ReadonlySet<unknown> => markersOf(parseBody(body));
+
+const parseBody = (body: string): GoogleErrorBody | null => {
   try {
-    return markersOf(JSON.parse(body) as GoogleErrorBody | null);
+    return JSON.parse(body) as GoogleErrorBody | null;
+    // Stryker disable BlockStatement: an empty catch returns undefined, which reads like null
   } catch {
-    return new Set();
+    return null;
   }
+  // Stryker restore BlockStatement
 };
 
 const markersOf = (parsed: GoogleErrorBody | null): ReadonlySet<unknown> => {

@@ -569,6 +569,23 @@ describe('IndexedDBMeetingRepository', () => {
       expect(listed.value[0]?.durationMs).toBe(0);
     });
 
+    it('puts the newest first whatever order the store keeps them in', async () => {
+      const factory = new IDBFactory();
+      repo = new IndexedDBMeetingRepository(factory);
+      await repo.list();
+      const record = (n: number, startedAt: string): object => ({
+        ...storedRecord(`00000000-0000-4000-8000-00000000000${n}`),
+        title: `m${n}`,
+        startedAt,
+      });
+      await putRaw(factory, record(1, '2026-01-01T09:00:00.000Z'));
+      await putRaw(factory, record(2, '2026-02-01T09:00:00.000Z'));
+      await putRaw(factory, record(3, '2026-03-01T09:00:00.000Z'));
+
+      const listed = await repo.list();
+      expect(listed.ok && listed.value.map((m) => m.title)).toEqual(['m3', 'm2', 'm1']);
+    });
+
     it('lists nothing for an empty database', async () => {
       const listed = await repo.list();
       expect(listed.ok && listed.value).toEqual([]);

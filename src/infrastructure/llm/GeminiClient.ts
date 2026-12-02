@@ -29,10 +29,11 @@ interface GeminiBody {
   };
 }
 
+type GeminiCandidate = NonNullable<GeminiBody['candidates']>[number];
+type GeminiPart = { readonly text?: string };
+
 // Stryker disable next-line ArrayDeclaration: a stray entry has no text, so it adds the same empty string as no part
-const partsOf = (
-  c: NonNullable<GeminiBody['candidates']>[number],
-): ReadonlyArray<{ readonly text?: string }> => c.content?.parts ?? [];
+const partsOf = (c: GeminiCandidate): readonly GeminiPart[] => c.content?.parts ?? [];
 
 export class GeminiClient {
   constructor(
