@@ -15,20 +15,18 @@ import type { AppError } from '../../src/shared/errors/AppError';
 
 class SpyTranscription implements TranscriptionPort {
   calls = 0;
+  returned: TranscriptSegment | undefined;
   constructor(private readonly text = 'real speech') {}
   transcribe(req: TranscriptionRequest): Promise<Result<TranscriptSegment, AppError>> {
     this.calls += 1;
-    return Promise.resolve(
-      ok(
-        new TranscriptSegment({
-          id: 'seg',
-          startMs: req.chunk.startMs,
-          endMs: req.chunk.endMs,
-          text: TranscriptText.of(this.text),
-          provider: 'whisper',
-        }),
-      ),
-    );
+    this.returned = new TranscriptSegment({
+      id: 'seg',
+      startMs: req.chunk.startMs,
+      endMs: req.chunk.endMs,
+      text: TranscriptText.of(this.text),
+      provider: 'whisper',
+    });
+    return Promise.resolve(ok(this.returned));
   }
 }
 
@@ -65,7 +63,27 @@ describe('TranscribeChunkUseCase silence skipping', () => {
     });
     expect(port.calls).toBe(1);
     expect(result.ok && result.value?.text.value).toBe('real speech');
+    expect(result.ok && result.value).toBe(port.returned);
     expect(m.segments).toHaveLength(1);
+  });
+
+  it('transcribes a chunk exactly at the silence threshold', async () => {
+    const port = new SpyTranscription();
+    await new TranscribeChunkUseCase(port).execute({ meeting: meeting(), chunk: chunk(0.012) });
+    expect(port.calls).toBe(1);
+  });
+
+  it('keeps the speech of a segment and drops only its hallucinated lines', async () => {
+    const port = new SpyTranscription('real speech\nSubtitles by the Amara.org community');
+    const m = meeting();
+    const result = await new TranscribeChunkUseCase(port).execute({
+      meeting: m,
+      chunk: chunk(0.3),
+    });
+    const segment = result.ok ? result.value : null;
+    expect(segment).toMatchObject({ id: 'seg', startMs: 0, endMs: 15000, provider: 'whisper' });
+    expect(segment?.text.value).toBe('real speech');
+    expect(m.segments).toEqual([segment]);
   });
 
   it('skips a chunk whose transcription is a pure hallucination', async () => {

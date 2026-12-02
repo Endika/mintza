@@ -68,7 +68,7 @@ export class ImportMeetingUseCase {
   async execute(input: ImportMeetingInput): Promise<Result<ImportMeetingOutput, AppError>> {
     const template = await this.resolveTemplate(input);
     if (!template.ok) return template;
-    const identity = await this.identityFor(input.parsed, input.titleSuffix);
+    const identity = await this.collisionOverrides(input.parsed, input.titleSuffix);
     if (!identity.ok) return identity;
     const meeting = Meeting.restore({
       ...input.parsed.state,
@@ -110,14 +110,15 @@ export class ImportMeetingUseCase {
     return ok(Template.fromDefinition(definition));
   }
 
-  private async identityFor(
+  /** A file whose id is already stored comes in as a copy with a fresh id; otherwise nothing changes. */
+  private async collisionOverrides(
     parsed: ImportedMeeting,
     titleSuffix: string,
-  ): Promise<Result<{ id: MeetingId; title: string }, AppError>> {
+  ): Promise<Result<{ id?: MeetingId; title?: string }, AppError>> {
     const { id, title } = parsed.state;
     const existing = await this.repository.findById(id);
     if (!existing.ok) return existing;
-    if (existing.value === null) return ok({ id, title });
+    if (existing.value === null) return ok({});
     return ok({ id: this.newId(), title: `${title} (${titleSuffix})` });
   }
 
@@ -142,4 +143,4 @@ export class ImportMeetingUseCase {
 }
 
 const templateMissing = (id: string): AppError =>
-  new AppError('CONFIG_INVALID', `Template not found: ${id}`, undefined, [], 'unknown');
+  new AppError('CONFIG_INVALID', `Template not found: ${id}`, undefined, undefined, 'unknown');

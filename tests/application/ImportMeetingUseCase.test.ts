@@ -25,20 +25,7 @@ import { LocalStorageTemplateRepository } from '../../src/infrastructure/persist
 import { FakeMindMapPort } from '../fakes/FakeMindMapPort';
 import { FakeSummarizationPort } from '../fakes/FakeSummarizationPort';
 import { InMemoryMeetingRepository } from '../fakes/InMemoryMeetingRepository';
-
-const memoryStorage = (): Storage => {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (k) => data.get(k) ?? null,
-    key: (i) => [...data.keys()][i] ?? null,
-    removeItem: (k) => void data.delete(k),
-    setItem: (k, v) => void data.set(k, v),
-  };
-};
+import { memoryStorage } from '../fakes/memoryStorage';
 
 const brokenStorage = (): Storage => ({
   ...memoryStorage(),

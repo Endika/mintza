@@ -24,7 +24,7 @@ export class ExportTemplateUseCase {
           'CONFIG_INVALID',
           'Built-in templates are not exported',
           undefined,
-          [],
+          undefined,
           'builtin_readonly',
         ),
       );
