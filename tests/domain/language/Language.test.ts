@@ -24,9 +24,4 @@ describe('Language', () => {
   it('defaults to Spanish', () => {
     expect(Language.default().code).toBe('es');
   });
-
-  it('treats equal codes as equal', () => {
-    expect(Language.of('en').equals(Language.of('en'))).toBe(true);
-    expect(Language.of('en').equals(Language.of('es'))).toBe(false);
-  });
 });

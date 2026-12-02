@@ -22,8 +22,4 @@ export class Language {
   static default(): Language {
     return new Language('es');
   }
-
-  equals(other: Language): boolean {
-    return this.code === other.code;
-  }
 }
