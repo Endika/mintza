@@ -5,6 +5,15 @@
 
 * **recording:** preserve final chunk, render markdown summaries, show mic level ([de00ac2](https://github.com/Endika/mintza/commit/de00ac25cee3ed177625fd2da801697514272c50))
 
+## [1.26.2](https://github.com/Endika/mintza/compare/v1.26.1...v1.26.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* keep the confidence of a transcript segment when its hallucinations are dropped ([bfa0df4](https://github.com/Endika/mintza/commit/bfa0df47bce99a275042782b9ad1ac15296ab78a))
+* keep the time spent paused when a meeting is saved, listed or imported ([fae6160](https://github.com/Endika/mintza/commit/fae616094477229c5a10896702c6b7cf26260a06))
+* name Basque the same way in the mind map and summary prompts ([14683aa](https://github.com/Endika/mintza/commit/14683aa2257c4fd64669be737a7cf06bb3c4f394))
+
 ## [1.26.1](https://github.com/Endika/mintza/compare/v1.26.0...v1.26.1) (2026-12-02)
 
 
