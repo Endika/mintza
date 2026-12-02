@@ -63,6 +63,15 @@ describe('Meeting', () => {
     expect(meeting.endedAt).toEqual(at('10:30'));
   });
 
+  it('counts a pause still open at finish up to the end', () => {
+    const meeting = buildMeeting();
+    meeting.pause(at('10:10'));
+    meeting.finish(at('10:30'));
+    expect(meeting.isPaused).toBe(false);
+    expect(meeting.durationMs).toBe(10 * 60_000);
+    expect(meeting.pausedMs).toBe(20 * 60_000);
+  });
+
   it('stops the clock while paused', () => {
     vi.useFakeTimers();
     vi.setSystemTime(at('10:30'));
