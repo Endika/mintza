@@ -1,4 +1,5 @@
 import type { Language } from '../../domain/language/value-objects/Language';
+import { definedProp } from '../../shared/definedProp';
 import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 import type { HttpClient } from '../http/HttpClient';
@@ -62,7 +63,7 @@ export class GoogleSpeechClient {
       }
       return ok({
         text,
-        ...(first?.confidence !== undefined ? { confidence: first.confidence } : {}),
+        ...definedProp('confidence', first?.confidence),
       });
     } catch (cause) {
       return err(

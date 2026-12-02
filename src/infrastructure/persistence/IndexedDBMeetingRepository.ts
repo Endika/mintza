@@ -19,7 +19,9 @@ import { TranscriptText } from '../../domain/transcription/value-objects/Transcr
 import type { TranscriptionProviderName } from '../../domain/transcription/value-objects/TranscriptionProvider';
 import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
+import { requestResult, transactionDone } from './idbPromises';
 import { storageError } from './storageError';
+import { definedProp } from '../../shared/definedProp';
 
 const DB_NAME = 'mintza-db';
 const DB_VERSION = 1;
@@ -88,114 +90,85 @@ export class IndexedDBMeetingRepository implements MeetingRepository {
 
   private getDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise((resolve, reject) => {
-      const request = this.indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          const store = db.createObjectStore(STORE, { keyPath: 'id' });
-          store.createIndex('startedAt', 'startedAt');
-          store.createIndex('template', 'template');
-          store.createIndex('starred', 'starred');
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-    });
+    const request = this.indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      // Stryker disable next-line ConditionalExpression: DB_VERSION is 1, so an upgrade only ever runs on a fresh database
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: 'id' });
+        store.createIndex('startedAt', 'startedAt');
+        store.createIndex('template', 'template');
+        store.createIndex('starred', 'starred');
+      }
+    };
+    this.dbPromise = requestResult(request);
     return this.dbPromise;
   }
 
-  async save(meeting: Meeting): Promise<Result<void, AppError>> {
+  private async run<T>(
+    failure: string,
+    work: (db: IDBDatabase) => Promise<T>,
+  ): Promise<Result<T, AppError>> {
     try {
-      const db = await this.getDb();
+      return ok(await work(await this.getDb()));
+    } catch (cause) {
+      return err(storageError(failure, cause));
+    }
+  }
+
+  save(meeting: Meeting): Promise<Result<void, AppError>> {
+    return this.run('Failed to save meeting', async (db) => {
       const persisted = toPersisted(meeting);
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put(persisted);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-      });
-      return ok(undefined);
-    } catch (cause) {
-      return err(storageError('Failed to save meeting', cause));
-    }
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(persisted);
+      await transactionDone(tx);
+    });
   }
 
-  async findById(id: MeetingId): Promise<Result<Meeting | null, AppError>> {
-    try {
-      const db = await this.getDb();
-      const persisted = await new Promise<PersistedMeeting | undefined>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readonly');
-        const request = tx.objectStore(STORE).get(id.value);
-        request.onsuccess = () => resolve(request.result as PersistedMeeting | undefined);
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-      });
-      if (!persisted) return ok(null);
-      const template = await this.resolveTemplate(persisted.template);
-      return ok(fromPersisted(persisted, template));
-    } catch (cause) {
-      return err(storageError('Failed to load meeting', cause));
-    }
+  findById(id: MeetingId): Promise<Result<Meeting | null, AppError>> {
+    return this.run('Failed to load meeting', async (db) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const persisted = (await requestResult(tx.objectStore(STORE).get(id.value))) as
+        PersistedMeeting | undefined;
+      if (!persisted) return null;
+      return fromPersisted(persisted, await this.resolveTemplate(persisted.template));
+    });
   }
 
-  async list(): Promise<Result<MeetingListItem[], AppError>> {
-    try {
-      const db = await this.getDb();
-      const records = await new Promise<PersistedMeeting[]>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readonly');
-        const request = tx.objectStore(STORE).getAll();
-        request.onsuccess = () => resolve(request.result as PersistedMeeting[]);
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
-      });
-      const items: MeetingListItem[] = records
-        .map((r) => ({
-          id: MeetingId.restore(r.id),
-          title: r.title,
-          startedAt: new Date(r.startedAt),
-          durationMs: r.endedAt
-            ? new Date(r.endedAt).getTime() - new Date(r.startedAt).getTime()
-            : 0,
-          templateKind: r.template,
-          starred: r.starred,
-          imported: r.importedAt !== undefined,
-        }))
-        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
-      return ok(items);
-    } catch (cause) {
-      return err(storageError('Failed to list meetings', cause));
-    }
+  list(): Promise<Result<MeetingListItem[], AppError>> {
+    return this.run('Failed to list meetings', async (db) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const records = (await requestResult(tx.objectStore(STORE).getAll())) as PersistedMeeting[];
+      return records.map(toListItem).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+    });
   }
 
-  async delete(id: MeetingId): Promise<Result<void, AppError>> {
-    try {
-      const db = await this.getDb();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).delete(id.value);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-      });
-      return ok(undefined);
-    } catch (cause) {
-      return err(storageError('Failed to delete meeting', cause));
-    }
+  delete(id: MeetingId): Promise<Result<void, AppError>> {
+    return this.run('Failed to delete meeting', async (db) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(id.value);
+      await transactionDone(tx);
+    });
   }
 
-  async clearAll(): Promise<Result<void, AppError>> {
-    try {
-      const db = await this.getDb();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).clear();
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-      });
-      return ok(undefined);
-    } catch (cause) {
-      return err(storageError('Failed to clear meetings', cause));
-    }
+  clearAll(): Promise<Result<void, AppError>> {
+    return this.run('Failed to clear meetings', async (db) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).clear();
+      await transactionDone(tx);
+    });
   }
 }
+
+const toListItem = (r: PersistedMeeting): MeetingListItem => ({
+  id: MeetingId.restore(r.id),
+  title: r.title,
+  startedAt: new Date(r.startedAt),
+  durationMs: r.endedAt ? new Date(r.endedAt).getTime() - new Date(r.startedAt).getTime() : 0,
+  templateKind: r.template,
+  starred: r.starred,
+  imported: r.importedAt !== undefined,
+});
 
 const toPersisted = (meeting: Meeting): PersistedMeeting => ({
   id: meeting.id.value,
@@ -210,7 +183,7 @@ const toPersisted = (meeting: Meeting): PersistedMeeting => ({
     endMs: s.endMs,
     text: s.text.value,
     provider: s.provider,
-    ...(s.confidence !== undefined ? { confidence: s.confidence } : {}),
+    ...definedProp('confidence', s.confidence),
   })),
   summaries: Array.from(meeting.summaries.values()).map((s) => ({
     kind: s.kind,
@@ -218,7 +191,7 @@ const toPersisted = (meeting: Meeting): PersistedMeeting => ({
     tokensIn: s.tokensIn.value,
     tokensOut: s.tokensOut.value,
     provider: s.provider,
-    ...(s.model !== undefined ? { model: s.model } : {}),
+    ...definedProp('model', s.model),
     generatedAt: s.generatedAt.toISOString(),
   })),
   ...(meeting.temperature !== undefined ? { temperature: meeting.temperature.value } : {}),
@@ -273,7 +246,7 @@ const fromPersisted = (p: PersistedMeeting, template: Template): Meeting => {
         tokensIn: TokenCount.of(s.tokensIn),
         tokensOut: TokenCount.of(s.tokensOut),
         provider: s.provider,
-        ...(s.model !== undefined ? { model: s.model } : {}),
+        ...definedProp('model', s.model),
         generatedAt: new Date(s.generatedAt),
       }),
     );
@@ -293,7 +266,7 @@ const fromPersisted = (p: PersistedMeeting, template: Template): Meeting => {
           endMs: s.endMs,
           text: TranscriptText.of(s.text),
           provider: s.provider,
-          ...(s.confidence !== undefined ? { confidence: s.confidence } : {}),
+          ...definedProp('confidence', s.confidence),
         }),
     ),
     summaries,
