@@ -6,7 +6,7 @@ import prettier from 'eslint-config-prettier'
 export default tseslint.config(
   {
     // eslint's own config can't be type-checked against tsconfig; nothing else is exempt.
-    ignores: ['dist', 'coverage', 'node_modules', 'eslint.config.js'],
+    ignores: ['dist', 'coverage', 'node_modules', 'eslint.config.js', 'stryker', '.stryker-tmp', 'reports'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
