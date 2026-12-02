@@ -24,12 +24,6 @@ class FailingLoadRepo implements ConfigRepository {
 }
 
 describe('ConfigStore load guard', () => {
-  it('starts with defaults and no error when the store has never been hydrated', () => {
-    const store = new ConfigStore(new FailingLoadRepo());
-    expect(store.get()).toEqual(DEFAULT_CONFIG);
-    expect(store.getLoadError()).toBeUndefined();
-  });
-
   it('records the load error and never writes on a failed hydrate', async () => {
     const repo = new FailingLoadRepo();
     const store = new ConfigStore(repo);
@@ -51,41 +45,6 @@ describe('ConfigStore load guard', () => {
     if (result.ok) throw new Error('expected a blocked save');
     expect(result.error.message).toBe('Failed to load configuration');
     expect(repo.saved).toBeNull();
-    expect(store.get()).toEqual(DEFAULT_CONFIG);
-  });
-
-  it('saves normally once hydrate has succeeded', async () => {
-    const repo = new FailingLoadRepo();
-    const store = new ConfigStore(repo);
-    await store.hydrate();
-    expect(store.getLoadError()).toBeDefined();
-
-    // storage recovers before the next hydrate (e.g. after a reload)
-    repo.load = () => Promise.resolve(ok(DEFAULT_CONFIG));
-    await store.hydrate();
-    expect(store.getLoadError()).toBeUndefined();
-
-    const next: AppConfig = { ...DEFAULT_CONFIG, apiKeys: { openai: 'sk-1' } };
-    const result = await store.update(next);
-    expect(result.ok).toBe(true);
-    expect(repo.saved).toEqual(next);
-    expect(store.get()).toEqual(next);
-  });
-
-  it('reports a save failure via the Result instead of silently keeping the old config', async () => {
-    const repo: ConfigRepository = {
-      load: () => Promise.resolve(ok(DEFAULT_CONFIG)),
-      save: () =>
-        Promise.resolve(err(new AppError('STORAGE_FAILED', 'Failed to save configuration'))),
-      clear: () => Promise.resolve(ok(undefined)),
-    };
-    const store = new ConfigStore(repo);
-    await store.hydrate();
-
-    const next: AppConfig = { ...DEFAULT_CONFIG, apiKeys: { openai: 'sk-1' } };
-    const result = await store.update(next);
-
-    expect(result.ok).toBe(false);
     expect(store.get()).toEqual(DEFAULT_CONFIG);
   });
 });

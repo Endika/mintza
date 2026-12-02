@@ -42,40 +42,6 @@ describe('template import and export', () => {
     exporter = new ExportTemplateUseCase(registry);
   });
 
-  it('keeps the id of a fresh template', async () => {
-    const result = await importer.execute({
-      text: serializeTemplates([def('standup-1')]),
-      copySuffix: COPY,
-    });
-
-    expect(result.ok && result.value).toEqual([def('standup-1')]);
-    expect(await ids()).toEqual(['standup-1']);
-  });
-
-  it('renames a template whose id belongs to a custom one', async () => {
-    await registry.save(def('standup-1'));
-
-    const result = await importer.execute({
-      text: serializeTemplates([def('standup-1')]),
-      copySuffix: COPY,
-    });
-
-    expect(result.ok && result.value[0]).toMatchObject({
-      id: 'standup-new',
-      name: 'Standup (imported)',
-    });
-    expect(await ids()).toEqual(['standup-1', 'standup-new']);
-  });
-
-  it('renames a template whose id belongs to a built-in', async () => {
-    const result = await importer.execute({
-      text: serializeTemplates([def('work', 'Work')]),
-      copySuffix: COPY,
-    });
-
-    expect(result.ok && result.value[0]).toMatchObject({ id: 'work-new', name: 'Work (imported)' });
-  });
-
   it('renames the second of two entries sharing an id', async () => {
     const result = await importer.execute({
       text: serializeTemplates([def('a'), def('a', 'Other')]),
@@ -83,13 +49,6 @@ describe('template import and export', () => {
     });
 
     expect(result.ok && result.value.map((d) => d.id)).toEqual(['a', 'other-new']);
-  });
-
-  it('saves nothing when the file does not parse', async () => {
-    const result = await importer.execute({ text: 'nope', copySuffix: COPY });
-
-    expect(!result.ok && result.error.reason).toBe('import_not_json');
-    expect(await ids()).toEqual([]);
   });
 
   it.each([

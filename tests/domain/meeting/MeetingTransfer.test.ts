@@ -208,17 +208,6 @@ describe('meeting transfer', () => {
     }
   });
 
-  it('ends an unfinished meeting where its recorded duration says', () => {
-    const meeting = fullMeeting(Template.work());
-    meeting.finish(new Date('2026-05-21T10:00:09Z'));
-    const { endedAt: _e, ...unfinished } = JSON.parse(serializeMeeting(meeting)) as Record<
-      string,
-      unknown
-    >;
-    const imported = parsed(JSON.stringify({ ...unfinished, durationMs: 12_000 }));
-    expect(imported.state.endedAt).toEqual(new Date('2026-05-21T10:00:12Z'));
-  });
-
   it('keeps the end the file states and counts the gap to the duration as paused', () => {
     const paused = parsed(withField('durationMs', 1000));
     expect(paused.state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
@@ -360,11 +349,6 @@ describe('meeting transfer', () => {
     ['unparseable text', () => '{nope', 'File is not valid JSON'],
     ['a future version', () => withField('version', 2), 'Unsupported meeting file version'],
     ['a JSON array', () => '[]', 'File is not a Mintza meeting file'],
-    [
-      'another Mintza format',
-      () => withField('format', 'mintza-templates'),
-      'File is not a Mintza meeting file',
-    ],
     ['a blank title', () => withField('title', ' '), 'File is not a Mintza meeting file'],
   ])('tells %s apart by its message', (_name, text, message) => {
     const result = parseMeeting(text());

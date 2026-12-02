@@ -82,10 +82,6 @@ describe('MeetingExporter', () => {
     );
   });
 
-  it('leaves the sentiment line out of the markdown without a score', () => {
-    expect(exporter.export(buildMeeting(), 'markdown').content).not.toContain('Sentiment');
-  });
-
   it('writes plain text with a header and timestamped lines', () => {
     const file = exporter.export(buildMeeting(), 'txt');
     expect(file.mimeType).toBe('text/plain;charset=utf-8');

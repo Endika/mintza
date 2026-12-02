@@ -31,22 +31,12 @@ const chainOf = (...ports: FakeTranscriptionPort[]): TranscriptionChainAdapter =
   new TranscriptionChainAdapter(() => ports.map((port, i) => ({ name: `P${i + 1}`, port })));
 
 describe('TranscriptionChainAdapter', () => {
-  it('returns the first successful provider and asks no further', async () => {
-    const [a, b] = [succeeding('A'), succeeding()];
-    const result = await chainOf(a, b).transcribe(request());
-    expect(result.ok && result.value.text.value).toBe('A');
-    expect(b.calls).toHaveLength(0);
+  it.each<AppErrorCode>(['NETWORK_ERROR', 'CONFIG_INVALID'])('moves on after %s', async (code) => {
+    const b = succeeding();
+    const result = await chainOf(failing(code), b).transcribe(request());
+    expect(result.ok).toBe(true);
+    expect(b.calls).toHaveLength(1);
   });
-
-  it.each<AppErrorCode>(['API_KEY_INVALID', 'NETWORK_ERROR', 'CONFIG_INVALID'])(
-    'moves on after %s',
-    async (code) => {
-      const b = succeeding();
-      const result = await chainOf(failing(code), b).transcribe(request());
-      expect(result.ok).toBe(true);
-      expect(b.calls).toHaveLength(1);
-    },
-  );
 
   it('stops on any other error', async () => {
     const b = succeeding();

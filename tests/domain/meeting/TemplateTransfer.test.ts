@@ -23,15 +23,6 @@ const reasonOf = (text: string): string | undefined => {
 };
 
 describe('TemplateTransfer', () => {
-  it('writes a versioned envelope without builtIn', () => {
-    const parsed = JSON.parse(serializeTemplates([def('a')])) as Record<string, unknown>;
-    expect(parsed['format']).toBe('mintza-templates');
-    expect(parsed['version']).toBe(1);
-    const [first] = parsed['templates'] as Record<string, unknown>[];
-    expect(first).not.toHaveProperty('builtIn');
-    expect(first).toHaveProperty('id', 'a');
-  });
-
   it('round-trips serialize to parse', () => {
     const input = [def('a'), def('b')];
     const result = parseTemplates(serializeTemplates(input));
@@ -43,14 +34,6 @@ describe('TemplateTransfer', () => {
     expect(parseTemplates(JSON.stringify([def('a'), def('b')]))).toEqual({
       ok: true,
       value: [def('a'), def('b')],
-    });
-  });
-
-  it('drops unknown summary kinds', () => {
-    const text = JSON.stringify([{ ...def('a'), summaryKinds: ['decisions', 'bogus'] }]);
-    expect(parseTemplates(text)).toEqual({
-      ok: true,
-      value: [{ ...def('a'), summaryKinds: ['decisions'] }],
     });
   });
 

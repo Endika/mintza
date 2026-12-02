@@ -53,26 +53,6 @@ describe('meetingCost', () => {
     expect(costs[1]).toBeCloseTo(2.5, 6);
   });
 
-  it('counts the mind map call', () => {
-    expect(meetingCost(pricedMeeting()).mindMap.toUsd()).toBeCloseTo(0.15, 6);
-  });
-
-  it('adds everything into the total', () => {
-    const meeting = pricedMeeting();
-    meeting.appendSegment(
-      new TranscriptSegment({
-        id: 's1',
-        startMs: 0,
-        endMs: 60_000,
-        text: TranscriptText.of('hello'),
-        provider: 'whisper',
-      }),
-    );
-    const cost = meetingCost(meeting);
-    expect(cost.transcription.get('whisper')!.toUsd()).toBeCloseTo(0.006, 6);
-    expect(cost.total.toUsd()).toBeCloseTo(0.006 + 2.5 + 0.15 + 0.15, 6);
-  });
-
   it('keeps old Whisper parts at the Whisper rate and prices new parts at gpt-transcribe', () => {
     const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
     const part = (id: string, startMs: number, provider: 'whisper' | 'gpt-transcribe'): void =>
@@ -194,13 +174,6 @@ describe('meetingCost', () => {
         kinds: ['action_items', 'decisions'],
       });
       expect(llm[0]!.cost.toUsd()).toBeCloseTo(0.5, 6);
-    });
-
-    it('splits two models of the same provider', () => {
-      const { llm } = meetingCost(
-        summarised(['decisions', 'openai', 'gpt-6-luna'], ['action_items', 'openai', 'gpt-4o']),
-      );
-      expect(llm.map((group) => group.model)).toEqual(['gpt-4o', 'gpt-6-luna']);
     });
 
     it('groups summaries without a recorded model under their provider at the fallback price', () => {

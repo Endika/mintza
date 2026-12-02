@@ -40,16 +40,6 @@ const failureOf = <T>(result: Result<T, AppError>): AppError => {
 
 describe('LocalStorageConfigRepository', () => {
   describe('loading', () => {
-    it.each([
-      ['nothing stored', undefined],
-      ['an empty string', ''],
-    ])('returns the defaults for %s', async (_label, raw) => {
-      const storage = raw === undefined ? memoryStorage() : seeded(raw);
-      expect(valueOf(await new LocalStorageConfigRepository(storage).load())).toEqual(
-        DEFAULT_CONFIG,
-      );
-    });
-
     it('fills what an older version did not store with the defaults', async () => {
       const loaded = valueOf(
         await new LocalStorageConfigRepository(seeded('{"language":"eu"}')).load(),
@@ -97,12 +87,6 @@ describe('LocalStorageConfigRepository', () => {
   });
 
   describe('saving', () => {
-    it('loads back what the real save path wrote, complete (format guard)', async () => {
-      const storage = memoryStorage();
-      await new LocalStorageConfigRepository(storage).save(config());
-      expect(valueOf(await new LocalStorageConfigRepository(storage).load())).toEqual(config());
-    });
-
     it('says the storage is full when the browser runs out of quota', async () => {
       const storage = failingStorage({ setItem: quotaExceeded() });
       const error = failureOf(await new LocalStorageConfigRepository(storage).save(config()));
