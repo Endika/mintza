@@ -1,5 +1,6 @@
 const normalize = (s: string): string =>
   s
+    // Stryker disable next-line MethodExpression: upper-casing folds the line and the blocklist alike
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -8,12 +9,9 @@ const normalize = (s: string): string =>
     .trim();
 
 // Phrases Whisper emits on silence/non-speech (subtitle credits, sign-offs, music tags).
+// Multi-word entries match anywhere in a line, so longer variants of one are redundant.
 const BLOCKLIST = [
   'amara org',
-  'subtitulos realizados por la comunidad de amara org',
-  'subtitulos por la comunidad de amara org',
-  'subtitles by the amara org community',
-  'gracias por ver el video',
   'gracias por ver',
   'thanks for watching',
   'musica',
