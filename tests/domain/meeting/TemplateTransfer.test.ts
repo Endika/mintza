@@ -76,4 +76,17 @@ describe('TemplateTransfer', () => {
   ])('rejects %s with %s', (text, reason) => {
     expect(reasonOf(text)).toBe(reason);
   });
+
+  it.each([
+    ['not json', 'File is not valid JSON'],
+    ['"text"', 'File is not a Mintza template file'],
+    ['[]', 'File holds no valid template'],
+    [
+      JSON.stringify({ format: 'mintza-templates', version: 2, templates: [def('a')] }),
+      'Unsupported template file version',
+    ],
+  ])('tells %s apart by its message', (text, message) => {
+    const result = parseTemplates(text);
+    expect(result.ok ? 'ok' : result.error.message).toBe(message);
+  });
 });
