@@ -4,8 +4,9 @@ import {
   BUILT_IN_TEMPLATES,
   type TemplateDefinition,
 } from '../../domain/meeting/value-objects/Template';
-import { AppError } from '../../shared/errors/AppError';
+import type { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
+import { providerError } from '../providerError';
 import { storageError } from './storageError';
 
 const STORAGE_KEY = 'mintza:templates:v1';
@@ -40,58 +41,47 @@ export class LocalStorageTemplateRepository implements TemplateRepository {
   async save(definition: TemplateDefinition): Promise<Result<void, AppError>> {
     if (definition.builtIn) {
       return err(
-        new AppError(
+        providerError(
           'CONFIG_INVALID',
-          'Built-in templates cannot be modified',
-          undefined,
-          [],
           'builtin_readonly',
+          'Built-in templates cannot be modified',
         ),
       );
     }
     if (Object.hasOwn(BUILT_IN_TEMPLATES, definition.id)) {
       return err(
-        new AppError(
-          'CONFIG_INVALID',
-          'Template id collides with a built-in id',
-          undefined,
-          [],
-          'id_collision',
-        ),
+        providerError('CONFIG_INVALID', 'id_collision', 'Template id collides with a built-in id'),
       );
     }
     const loaded = await this.load();
     if (!loaded.ok) return loaded;
     const others = loaded.value.filter((d) => d.id !== definition.id);
-    const next = [...others, definition];
-    try {
-      this.storage.setItem(STORAGE_KEY, JSON.stringify(next.map(toPersisted)));
-      return ok(undefined);
-    } catch (cause) {
-      return err(storageError('Failed to save template', cause));
-    }
+    return this.persist([...others, definition], 'Failed to save template');
   }
 
   async delete(id: string): Promise<Result<void, AppError>> {
     if (Object.hasOwn(BUILT_IN_TEMPLATES, id)) {
       return err(
-        new AppError(
-          'CONFIG_INVALID',
-          'Built-in templates cannot be deleted',
-          undefined,
-          [],
-          'builtin_readonly',
-        ),
+        providerError('CONFIG_INVALID', 'builtin_readonly', 'Built-in templates cannot be deleted'),
       );
     }
     const loaded = await this.load();
     if (!loaded.ok) return loaded;
-    const remaining = loaded.value.filter((d) => d.id !== id);
+    return this.persist(
+      loaded.value.filter((d) => d.id !== id),
+      'Failed to delete template',
+    );
+  }
+
+  private persist(
+    definitions: readonly TemplateDefinition[],
+    failure: string,
+  ): Result<void, AppError> {
     try {
-      this.storage.setItem(STORAGE_KEY, JSON.stringify(remaining.map(toPersisted)));
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(definitions.map(toPersisted)));
       return ok(undefined);
     } catch (cause) {
-      return err(storageError('Failed to delete template', cause));
+      return err(storageError(failure, cause));
     }
   }
 }
