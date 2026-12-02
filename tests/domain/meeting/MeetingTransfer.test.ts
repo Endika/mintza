@@ -94,9 +94,10 @@ const parsed = (text: string): ImportedMeeting => {
 
 describe('meeting transfer', () => {
   it.each([
-    ['a custom template', Template.fromDefinition(standup), standup],
-    ['a built-in template', Template.work(), undefined],
-  ])('round-trips a meeting with %s without losing anything', (_name, template, definition) => {
+    ['a custom template', () => Template.fromDefinition(standup), standup],
+    ['a built-in template', () => Template.work(), undefined],
+  ])('round-trips a meeting with %s without losing anything', (_name, makeTemplate, definition) => {
+    const template = makeTemplate();
     const original = fullMeeting(template);
     const text = serializeMeeting(original);
     const imported = parsed(text);
@@ -176,18 +177,20 @@ describe('meeting transfer', () => {
     expect(meeting.endedAt).toEqual(new Date('2026-05-21T10:00:04Z'));
   });
 
-  const valid = JSON.parse(
-    serializeMeeting(fullMeeting(Template.fromDefinition(standup))),
-  ) as Record<string, unknown>;
+  const valid = (): Record<string, unknown> =>
+    JSON.parse(serializeMeeting(fullMeeting(Template.fromDefinition(standup)))) as Record<
+      string,
+      unknown
+    >;
   const withField = (field: string, value: unknown): string =>
-    JSON.stringify({ ...valid, [field]: value });
+    JSON.stringify({ ...valid(), [field]: value });
   const segment = (patch: object): unknown[] => [
-    { ...(valid['segments'] as object[])[0], ...patch },
+    { ...(valid()['segments'] as object[])[0], ...patch },
   ];
   const definitionOf = (file: Record<string, unknown>): Record<string, unknown> =>
     file['templateDefinition'] as Record<string, unknown>;
   const summaries = (kind: string, patch: object): object => ({
-    [kind]: { ...(valid['summaries'] as Record<string, object>)['one_liner'], ...patch },
+    [kind]: { ...(valid()['summaries'] as Record<string, object>)['one_liner'], ...patch },
   });
 
   it('imports without a temperature when it is null', () => {
@@ -196,8 +199,8 @@ describe('meeting transfer', () => {
   });
 
   it('rejects a legacy file without segments or summaries', () => {
-    const { segments: _s, ...noSegments } = valid;
-    const { summaries: _m, ...noSummaries } = valid;
+    const { segments: _s, ...noSegments } = valid();
+    const { summaries: _m, ...noSummaries } = valid();
     for (const file of [noSegments, noSummaries]) {
       const { format: _f, version: _v, ...legacy } = file;
       const result = parseMeeting(JSON.stringify(legacy));
@@ -222,7 +225,7 @@ describe('meeting transfer', () => {
   });
 
   it('ends a meeting without a usable duration at its last segment', () => {
-    const { endedAt: _e, durationMs: _d, ...file } = valid;
+    const { endedAt: _e, durationMs: _d, ...file } = valid();
     expect(parsed(JSON.stringify(file)).state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
     const bad = parsed(JSON.stringify({ ...file, durationMs: -5 }));
     expect(bad.state.endedAt).toEqual(new Date('2026-05-21T10:00:09Z'));
@@ -254,110 +257,112 @@ describe('meeting transfer', () => {
   });
 
   it.each([
-    ['not JSON', '{nope', 'import_not_json'],
-    ['a JSON array', '[]', 'import_not_meeting'],
-    ['a JSON null', 'null', 'import_not_meeting'],
-    ['a JSON string', '"text"', 'import_not_meeting'],
+    ['not JSON', () => '{nope', 'import_not_json'],
+    ['a JSON array', () => '[]', 'import_not_meeting'],
+    ['a JSON null', () => 'null', 'import_not_meeting'],
+    ['a JSON string', () => '"text"', 'import_not_meeting'],
     [
       'an infinite segment end',
-      JSON.stringify({ ...valid, segments: segment({ endMs: 7 }) }).replace(
-        '"endMs":7',
-        '"endMs":1e999',
-      ),
+      () =>
+        JSON.stringify({ ...valid(), segments: segment({ endMs: 7 }) }).replace(
+          '"endMs":7',
+          '"endMs":1e999',
+        ),
       'import_not_meeting',
     ],
     [
       'another Mintza format',
-      JSON.stringify({ format: 'mintza-templates', version: 1 }),
+      () => JSON.stringify({ format: 'mintza-templates', version: 1 }),
       'import_not_meeting',
     ],
-    ['a template file', withField('format', 'mintza-templates'), 'import_not_meeting'],
-    ['a future version', withField('version', 2), 'import_unsupported_version'],
-    ['a bad id', withField('id', 'not-a-uuid'), 'import_not_meeting'],
-    ['a blank title', withField('title', '  '), 'import_not_meeting'],
-    ['a blank template id', withField('template', ''), 'import_not_meeting'],
-    ['an unknown language', withField('language', 'fr'), 'import_not_meeting'],
-    ['a bad date', withField('startedAt', 'yesterday'), 'import_not_meeting'],
-    ['no summaries', withField('summaries', []), 'import_not_meeting'],
-    ['a non-string tag', withField('tags', [1]), 'import_not_meeting'],
+    ['a template file', () => withField('format', 'mintza-templates'), 'import_not_meeting'],
+    ['a future version', () => withField('version', 2), 'import_unsupported_version'],
+    ['a bad id', () => withField('id', 'not-a-uuid'), 'import_not_meeting'],
+    ['a blank title', () => withField('title', '  '), 'import_not_meeting'],
+    ['a blank template id', () => withField('template', ''), 'import_not_meeting'],
+    ['an unknown language', () => withField('language', 'fr'), 'import_not_meeting'],
+    ['a bad date', () => withField('startedAt', 'yesterday'), 'import_not_meeting'],
+    ['no summaries', () => withField('summaries', []), 'import_not_meeting'],
+    ['a non-string tag', () => withField('tags', [1]), 'import_not_meeting'],
     [
       'a numeric string as a segment end',
-      withField('segments', segment({ endMs: '4000' })),
+      () => withField('segments', segment({ endMs: '4000' })),
       'import_not_meeting',
     ],
     [
       'a non-finite segment start',
-      JSON.stringify({ ...valid, segments: segment({ startMs: 0 }) }).replace(
-        '"startMs":0',
-        '"startMs":1e999',
-      ),
+      () =>
+        JSON.stringify({ ...valid(), segments: segment({ startMs: 0 }) }).replace(
+          '"startMs":0',
+          '"startMs":1e999',
+        ),
       'import_not_meeting',
     ],
     [
       'a blank template definition id',
-      withField('templateDefinition', { ...definitionOf(valid), id: ' ' }),
+      () => withField('templateDefinition', { ...definitionOf(valid()), id: ' ' }),
       'import_not_meeting',
     ],
-    ['non-boolean starred', withField('starred', 'yes'), 'import_not_meeting'],
+    ['non-boolean starred', () => withField('starred', 'yes'), 'import_not_meeting'],
     [
       'a bad template definition',
-      withField('templateDefinition', { id: 'x' }),
+      () => withField('templateDefinition', { id: 'x' }),
       'import_not_meeting',
     ],
     [
       'a segment ending before it starts',
-      withField('segments', segment({ endMs: -1 })),
+      () => withField('segments', segment({ endMs: -1 })),
       'import_not_meeting',
     ],
     [
       'an unknown segment provider',
-      withField('segments', segment({ provider: 'x' })),
+      () => withField('segments', segment({ provider: 'x' })),
       'import_not_meeting',
     ],
     [
       'an unknown summary kind',
-      withField('summaries', summaries('haiku', {})),
+      () => withField('summaries', summaries('haiku', {})),
       'import_not_meeting',
     ],
     [
       'negative summary tokens',
-      withField('summaries', summaries('one_liner', { tokensIn: -1 })),
+      () => withField('summaries', summaries('one_liner', { tokensIn: -1 })),
       'import_not_meeting',
     ],
     [
       'an empty mind map label',
-      withField('mindMap', { label: ' ', children: [] }),
+      () => withField('mindMap', { label: ' ', children: [] }),
       'import_not_meeting',
     ],
   ])('rejects %s', (_name, text, reason) => {
-    const result = parseMeeting(text);
+    const result = parseMeeting(text());
     expect(result.ok ? 'ok' : result.error.reason).toBe(reason);
   });
 
   it.each([
-    ['unparseable text', '{nope', 'File is not valid JSON'],
-    ['a future version', withField('version', 2), 'Unsupported meeting file version'],
-    ['a JSON array', '[]', 'File is not a Mintza meeting file'],
+    ['unparseable text', () => '{nope', 'File is not valid JSON'],
+    ['a future version', () => withField('version', 2), 'Unsupported meeting file version'],
+    ['a JSON array', () => '[]', 'File is not a Mintza meeting file'],
     [
       'another Mintza format',
-      withField('format', 'mintza-templates'),
+      () => withField('format', 'mintza-templates'),
       'File is not a Mintza meeting file',
     ],
-    ['a blank title', withField('title', ' '), 'File is not a Mintza meeting file'],
+    ['a blank title', () => withField('title', ' '), 'File is not a Mintza meeting file'],
   ])('tells %s apart by its message', (_name, text, message) => {
-    const result = parseMeeting(text);
+    const result = parseMeeting(text());
     expect(result.ok ? 'ok' : result.error.message).toBe(message);
   });
 
   it.each([
-    ['tags that are not a list', withField('tags', 'sprint'), 'Expected a list'],
+    ['tags that are not a list', () => withField('tags', 'sprint'), 'Expected a list'],
     [
       'a template definition that is not usable',
-      withField('templateDefinition', { id: 'x' }),
+      () => withField('templateDefinition', { id: 'x' }),
       'Invalid template definition',
     ],
   ])('keeps the cause of %s', (_name, text, cause) => {
-    const result = parseMeeting(text);
+    const result = parseMeeting(text());
     expect(result.ok ? 'ok' : (result.error.cause as Error).message).toBe(cause);
   });
 });

@@ -15,7 +15,8 @@ export class TranscriptSegment {
     if (props.endMs < props.startMs) {
       throw new Error('TranscriptSegment endMs must be >= startMs');
     }
-    if (props.confidence !== undefined && (props.confidence < 0 || props.confidence > 1)) {
+    const confidence = props.confidence ?? 0;
+    if (confidence < 0 || confidence > 1) {
       throw new Error('TranscriptSegment confidence must be in [0,1]');
     }
   }
