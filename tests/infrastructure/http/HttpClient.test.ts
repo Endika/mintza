@@ -127,6 +127,7 @@ describe('HttpClient', () => {
       const error = failure(await settled(get()));
       expect(stub).toHaveBeenCalledTimes(1);
       expect(error.message).toBe('HTTP 400: bad');
+      expect(error.code).toBe('NETWORK_ERROR');
     });
 
     it('does not retry a 5xx when retries are off', async () => {
@@ -177,6 +178,7 @@ describe('HttpClient', () => {
       const error = failure(await settled(get()));
       expect(stub).toHaveBeenCalledTimes(3);
       expect(error.message).toBe('Network error');
+      expect(error.code).toBe('NETWORK_ERROR');
       expect(error.reason).toBe('network');
       expect(error.cause).toBe(cause);
       expect(error.attempts).toEqual([]);
@@ -213,6 +215,7 @@ describe('HttpClient', () => {
       const error = failure(await get({ maxRetries: -1 }));
       expect(stub).not.toHaveBeenCalled();
       expect(error.message).toBe('Unknown failure');
+      expect(error.code).toBe('NETWORK_ERROR');
       expect(error.reason).toBe('unknown');
       expect(error.attempts).toEqual([]);
     });
