@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { modelLabel, transcriptionLabel } from '../../src/presentation/components/providerLabels';
+import {
+  LLM_LABEL,
+  modelLabel,
+  transcriptionLabel,
+} from '../../src/presentation/components/providerLabels';
 
 describe('providerLabels', () => {
   it.each([
@@ -10,6 +14,14 @@ describe('providerLabels', () => {
     ['webspeech', 'Web Speech'],
   ])('names the transcription provider %s', (id, label) => {
     expect(transcriptionLabel(id)).toBe(label);
+  });
+
+  it.each([
+    ['openai', 'GPT'],
+    ['anthropic', 'Claude'],
+    ['gemini', 'Gemini'],
+  ] as const)('names the language model provider %s', (id, label) => {
+    expect(LLM_LABEL[id]).toBe(label);
   });
 
   it.each([

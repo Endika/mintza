@@ -29,6 +29,11 @@ interface GeminiBody {
   };
 }
 
+// Stryker disable next-line ArrayDeclaration: a stray entry has no text, so it adds the same empty string as no part
+const partsOf = (
+  c: NonNullable<GeminiBody['candidates']>[number],
+): ReadonlyArray<{ readonly text?: string }> => c.content?.parts ?? [];
+
 export class GeminiClient {
   constructor(
     private readonly http: HttpClient,
@@ -60,7 +65,7 @@ export class GeminiClient {
       const parsed = await response.value.json<GeminiBody>();
       const text =
         parsed.candidates
-          ?.flatMap((c) => c.content?.parts ?? [])
+          ?.flatMap(partsOf)
           .map((p) => p.text ?? '')
           .join('') ?? '';
       if (text.length === 0) {

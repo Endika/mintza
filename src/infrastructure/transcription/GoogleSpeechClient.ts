@@ -55,15 +55,14 @@ export class GoogleSpeechClient {
     try {
       const parsed = await response.value.json<GoogleResponseBody>();
       const first = parsed.results?.[0]?.alternatives?.[0];
-      const text = first?.transcript ?? '';
-      if (text.length === 0) {
+      if (!first?.transcript) {
         return err(
           providerError('TRANSCRIPTION_FAILED', 'no_speech', 'Google Speech: empty response'),
         );
       }
       return ok({
-        text,
-        ...definedProp('confidence', first?.confidence),
+        text: first.transcript,
+        ...definedProp('confidence', first.confidence),
       });
     } catch (cause) {
       return err(
@@ -78,12 +77,14 @@ export class GoogleSpeechClient {
   }
 }
 
+const asText = (value: unknown): string => String(value);
+
 const blobToBase64 = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = (): void => reject(new Error('FileReader error'));
     reader.onload = (): void => {
-      const url = typeof reader.result === 'string' ? reader.result : '';
+      const url = asText(reader.result);
       const comma = url.indexOf(',');
       resolve(comma >= 0 ? url.slice(comma + 1) : '');
     };
