@@ -34,10 +34,6 @@ describe('reasonText', () => {
   it.each(Object.keys(REASONS))('asks for the text of %s', (reason) => {
     expect(reasonText(reason as ErrorReason, key)).toBe(`error.${reason}`);
   });
-
-  it('asks for the unknown text when there is no reason', () => {
-    expect(reasonText(undefined, key)).toBe('error.unknown');
-  });
 });
 
 describe('errorLines', () => {

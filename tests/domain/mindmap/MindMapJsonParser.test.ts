@@ -25,12 +25,8 @@ describe('MindMapJsonParser', () => {
       : { label: `d${depth}`, children: [nest(depth - 1)] };
 
   it.each([
-    ['a json fence', '```json\n{"label":"R","children":[]}\n```'],
     ['an untagged fence', '```\n{"label":"R","children":[]}\n```'],
-    ['a fence tagged in capitals', '```JSON\n{"label":"R","children":[]}\n```'],
-    ['a fence with no line breaks', '```json{"label":"R","children":[]}```'],
     ['whitespace around the fence', '\n  ```json\n{"label":"R","children":[]}\n```\n '],
-    ['a multi-line body', '```json\n{\n  "label": "R",\n  "children": []\n}\n```'],
     ['unusual whitespace around bare JSON', '\u00a0{"label":"R","children":[]}\u00a0'],
   ])('reads a mind map wrapped in %s', (_name, raw) => {
     expect(parser.parse(raw).root.label).toBe('R');

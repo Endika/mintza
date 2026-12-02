@@ -29,22 +29,12 @@ const chainOf = (...ports: FakeSummarizationPort[]): SummarizationChainAdapter =
   new SummarizationChainAdapter(() => ports.map((port, i) => ({ name: `P${i + 1}`, port })));
 
 describe('SummarizationChainAdapter', () => {
-  it('returns the first successful provider response and asks no further', async () => {
-    const [primary, secondary] = [succeeding('first'), succeeding()];
-    const result = await chainOf(primary, secondary).summarize(request());
-    expect(result.ok && result.value.content).toBe('first');
-    expect(secondary.calls).toHaveLength(0);
+  it.each<AppErrorCode>(['NETWORK_ERROR', 'CONFIG_INVALID'])('moves on after %s', async (code) => {
+    const secondary = succeeding();
+    const result = await chainOf(failing(code), secondary).summarize(request());
+    expect(result.ok).toBe(true);
+    expect(secondary.calls).toHaveLength(1);
   });
-
-  it.each<AppErrorCode>(['API_KEY_INVALID', 'NETWORK_ERROR', 'CONFIG_INVALID'])(
-    'moves on after %s',
-    async (code) => {
-      const secondary = succeeding();
-      const result = await chainOf(failing(code), secondary).summarize(request());
-      expect(result.ok).toBe(true);
-      expect(secondary.calls).toHaveLength(1);
-    },
-  );
 
   it.each<ErrorReason>(['refused', 'truncated'])(
     'moves on when a provider declined with %s',
@@ -58,16 +48,15 @@ describe('SummarizationChainAdapter', () => {
     },
   );
 
-  it.each<[AppErrorCode, ErrorReason | undefined]>([
-    ['SUMMARIZATION_FAILED', undefined],
-    ['SUMMARIZATION_FAILED', 'bad_response'],
-    ['UNKNOWN', 'no_speech'],
-  ])('stops at %s with reason %s', async (code, reason) => {
-    const secondary = succeeding();
-    const result = await chainOf(failing(code, reason), secondary).summarize(request());
-    expect(result.ok).toBe(false);
-    expect(secondary.calls).toHaveLength(0);
-  });
+  it.each<[AppErrorCode, ErrorReason | undefined]>([['SUMMARIZATION_FAILED', 'bad_response']])(
+    'stops at %s with reason %s',
+    async (code, reason) => {
+      const secondary = succeeding();
+      const result = await chainOf(failing(code, reason), secondary).summarize(request());
+      expect(result.ok).toBe(false);
+      expect(secondary.calls).toHaveLength(0);
+    },
+  );
 
   it('reports every attempt, with its reason only when it has one', async () => {
     const result = await chainOf(

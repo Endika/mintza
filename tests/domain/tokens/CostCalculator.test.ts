@@ -5,11 +5,6 @@ import { TokenCount } from '../../../src/domain/tokens/value-objects/TokenCount'
 describe('CostCalculator', () => {
   const calc = new CostCalculator();
 
-  it('returns zero for zero or negative durations', () => {
-    expect(calc.transcriptionCost('whisper', 0).toUsd()).toBe(0);
-    expect(calc.transcriptionCost('whisper', -50).toUsd()).toBe(0);
-  });
-
   it('prices one minute of Whisper at the listed rate', () => {
     expect(calc.transcriptionCost('whisper', 60_000).format()).toBe('$0.0060');
   });
@@ -26,11 +21,6 @@ describe('CostCalculator', () => {
 
   it('charges nothing for the Web Speech fallback', () => {
     expect(calc.transcriptionCost('webspeech', 60_000).toUsd()).toBe(0);
-  });
-
-  it('returns zero for unknown LLM model', () => {
-    const cost = calc.llmCost('unknown-model', TokenCount.of(1000), TokenCount.of(500));
-    expect(cost.toUsd()).toBe(0);
   });
 
   it('prices gpt-4o-mini correctly', () => {

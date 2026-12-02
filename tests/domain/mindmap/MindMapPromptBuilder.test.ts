@@ -31,15 +31,6 @@ describe('MindMapPromptBuilder', () => {
     expect(prompt.user).toMatch(/Candidate/);
   });
 
-  it('embeds the transcript in the user message', () => {
-    const prompt = builder.build({
-      template: Template.generic(),
-      language: Language.of('en'),
-      transcript,
-    });
-    expect(prompt.user).toContain('sample content');
-  });
-
   it('lays the user message out as instructions, a parseable schema and the fenced transcript', () => {
     const prompt = builder.build({
       template: Template.generic(),

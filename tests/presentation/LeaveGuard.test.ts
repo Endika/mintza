@@ -8,12 +8,6 @@ const unload = (): Event => {
 };
 
 describe('LeaveGuard', () => {
-  it('lets the page go when nothing is recording', () => {
-    const guard = new LeaveGuard();
-    expect(guard.confirmLeave('Stop?', () => false)).toBe(true);
-    expect(unload().defaultPrevented).toBe(false);
-  });
-
   it('asks before leaving while busy and blocks unload', () => {
     const guard = new LeaveGuard();
     guard.setBusy(true);

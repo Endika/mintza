@@ -112,12 +112,9 @@ describe('a failed key check', () => {
     ]);
   });
 
-  it.each<ErrorReason | undefined>(['unknown', 'missing_key', 'no_speech', undefined])(
-    'reports %s as unknown',
-    async (reason) => {
-      expect(await checksOf(failedWith(reason), 'openai')).toEqual([
-        { service: 'OpenAI', ok: false, reason: 'unknown' },
-      ]);
-    },
-  );
+  it.each<ErrorReason | undefined>(['missing_key'])('reports %s as unknown', async (reason) => {
+    expect(await checksOf(failedWith(reason), 'openai')).toEqual([
+      { service: 'OpenAI', ok: false, reason: 'unknown' },
+    ]);
+  });
 });

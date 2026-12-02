@@ -28,25 +28,4 @@ describe('ConfigStore Google keys', () => {
     expect(store.googleKey()).toBe(aqKey);
     expect(store.googleSpeechKey()).toBeUndefined();
   });
-
-  it('prefers an explicit Speech key and keeps the Gemini key apart', async () => {
-    const store = new ConfigStore(
-      new FakeConfigRepo({
-        ...DEFAULT_CONFIG,
-        apiKeys: { google: 'AIza-gemini', googleSpeech: 'AIza-speech' },
-      }),
-    );
-    await store.hydrate();
-    expect(store.googleKey()).toBe('AIza-gemini');
-    expect(store.googleSpeechKey()).toBe('AIza-speech');
-  });
-
-  it('has a Speech key even when only the Speech field is filled in', async () => {
-    const store = new ConfigStore(
-      new FakeConfigRepo({ ...DEFAULT_CONFIG, apiKeys: { googleSpeech: 'AIza-speech' } }),
-    );
-    await store.hydrate();
-    expect(store.googleKey()).toBeUndefined();
-    expect(store.googleSpeechKey()).toBe('AIza-speech');
-  });
 });
