@@ -42,4 +42,17 @@ describe('CostCalculator', () => {
     const cost = calc.llmCost('gpt-4o', TokenCount.of(1_000_000), TokenCount.of(1_000_000));
     expect(cost.toUsd()).toBeCloseTo(2.5 + 10, 6);
   });
+
+  it.each(['constructor', 'toString', '__proto__'])(
+    'prices the inherited name %s at nothing',
+    (name) => {
+      expect(calc.llmCost(name, TokenCount.of(1000), TokenCount.of(500)).toUsd()).toBe(0);
+      expect(calc.transcriptionCost(name as 'whisper', 60_000).toUsd()).toBe(0);
+    },
+  );
+
+  it('estimates the input cost of a transcript from its length', () => {
+    const cost = calc.estimateLlmInputCost('gpt-4o', 'x'.repeat(4_000_000));
+    expect(cost.toUsd()).toBeCloseTo(2.5, 6);
+  });
 });

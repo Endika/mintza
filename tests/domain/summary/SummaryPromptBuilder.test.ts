@@ -57,4 +57,20 @@ describe('SummaryPromptBuilder', () => {
     });
     expect(decisions.user).not.toEqual(oneLiner.user);
   });
+
+  it('swaps the default instruction for the template override', () => {
+    const template = Template.fromDefinition({
+      ...Template.generic().toDefinition(),
+      id: 'custom',
+      builtIn: false,
+      promptOverrides: { decisions: 'List only the blockers.' },
+    });
+    const prompt = builder.build({
+      kind: 'decisions',
+      template,
+      language: Language.of('en'),
+      transcript,
+    });
+    expect(prompt.user.endsWith('Task: List only the blockers.')).toBe(true);
+  });
 });

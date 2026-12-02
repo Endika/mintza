@@ -1,10 +1,10 @@
-import { PRICING } from '../../../shared/constants/pricing';
 import type { Meeting } from '../../meeting/entities/Meeting';
 import { SUMMARY_KINDS, type SummaryKind } from '../../summary/value-objects/SummaryKind';
 import type { LLMProviderName } from '../../summary/value-objects/LLMProvider';
 import type { TranscriptionProviderName } from '../../transcription/value-objects/TranscriptionProvider';
 import { Money } from '../value-objects/Money';
 import { CostCalculator } from './CostCalculator';
+import { llmPricingFor } from './Pricing';
 
 /** Summaries that ran on one recorded model; a summary without one is grouped under its provider. */
 export interface LlmCostGroup {
@@ -34,7 +34,8 @@ const FALLBACK_MODEL: Record<LLMProviderName, string> = {
 const calculator = new CostCalculator();
 
 const pricedModel = (model: string | undefined, provider: LLMProviderName): string =>
-  model !== undefined && PRICING.llm[model] ? model : FALLBACK_MODEL[provider];
+  // Stryker disable next-line ConditionalExpression: with no model the table has no 'undefined' entry either, so the first check only narrows the type
+  model !== undefined && llmPricingFor(model) ? model : FALLBACK_MODEL[provider];
 
 const llmCostGroups = (meeting: Meeting): LlmCostGroup[] => {
   const groups = new Map<string, LlmCostGroup>();
