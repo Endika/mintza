@@ -55,13 +55,6 @@ export class HttpClient {
         clearTimeout(timeout);
 
         if (response.status >= 500 && attempt < maxRetries) {
-          lastError = new AppError(
-            'NETWORK_ERROR',
-            `Server ${response.status} on attempt ${attempt + 1}`,
-            undefined,
-            [],
-            'unknown',
-          );
           await wait(backoffMs(attempt));
           continue;
         }
