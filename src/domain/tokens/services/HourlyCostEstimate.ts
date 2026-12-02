@@ -17,9 +17,11 @@ const SUMMARY_MAX_OUT_BY_PROFILE: Record<QualityProfile, number> = {
 
 /** One LLM call per summary the template asks for, plus the mind map. */
 export const estimateOpenAiHourlyCost = (profile: QualityProfile, summaryCalls: number): Money => {
+  // Stryker disable next-line OptionalChaining: the table holds this key; the fallback only satisfies the types
   const transcription = 60 * (PRICING.transcription['gpt-transcribe']?.perMinuteUsd ?? 0);
   const transcriptTokens = (60 * WORDS_PER_MINUTE * CHARS_PER_WORD) / CHARS_PER_TOKEN;
   const llm = PRICING.llm[MODEL];
+  // Stryker disable next-line ConditionalExpression: the table holds the model; the fallback only satisfies the types
   if (!llm) return Money.fromUsd(transcription);
   const input = (((summaryCalls + 1) * transcriptTokens) / 1_000_000) * llm.inputPerMillion;
   const output =

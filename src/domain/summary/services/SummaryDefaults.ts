@@ -1,16 +1,5 @@
 import type { SummaryKind } from '../value-objects/SummaryKind';
 
-export const DEFAULT_LABELS: Record<SummaryKind, string> = {
-  bullet_points: 'Key points',
-  action_items: 'Action items',
-  one_liner: 'One-liner',
-  keywords: 'Keywords',
-  sentiment: 'Sentiment',
-  timeline: 'Timeline',
-  decisions: 'Decisions',
-  next_steps: 'Next steps',
-};
-
 export const DEFAULT_INSTRUCTIONS: Record<SummaryKind, string> = {
   bullet_points:
     'Extract the key points as concise bullets (5 to 10). No introduction. Start directly with the bullets.',
@@ -30,5 +19,4 @@ export const DEFAULT_INSTRUCTIONS: Record<SummaryKind, string> = {
     'Summarize the agreed next actions and follow-up meetings. Bullet format. If there are none, return "No next steps defined".',
 };
 
-export const defaultLabelFor = (kind: SummaryKind): string => DEFAULT_LABELS[kind];
 export const defaultInstructionFor = (kind: SummaryKind): string => DEFAULT_INSTRUCTIONS[kind];

@@ -21,4 +21,12 @@ describe('SentimentScoreParser', () => {
   it('accepts decimal scores', () => {
     expect(parser.parse('Score: 42.5')?.value).toBe(42.5);
   });
+
+  it('accepts a score written without a space', () => {
+    expect(parser.parse('score:78')?.value).toBe(78);
+  });
+
+  it('ignores a score too large to be a number', () => {
+    expect(parser.parse(`Score: ${'9'.repeat(400)}`)).toBeNull();
+  });
 });

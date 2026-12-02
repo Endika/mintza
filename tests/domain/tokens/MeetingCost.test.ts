@@ -126,6 +126,22 @@ describe('meetingCost', () => {
     expect(cost.mindMap.toUsd()).toBeCloseTo(0.15, 6);
   });
 
+  it('prices a model named like an inherited property at the provider default', () => {
+    const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
+    meeting.setSummary(
+      new Summary({
+        kind: 'decisions',
+        content: '- ship it',
+        tokensIn: MILLION,
+        tokensOut: TokenCount.zero(),
+        provider: 'openai',
+        model: 'constructor',
+        generatedAt: new Date(),
+      }),
+    );
+    expect(meetingCost(meeting).llm[0]!.cost.toUsd()).toBeCloseTo(0.15, 6);
+  });
+
   it('prices a summary saved before models were recorded at the model that ran then', () => {
     const unrecorded = (provider: 'anthropic' | 'gemini'): Meeting => {
       const meeting = Meeting.start({ template: Template.work(), language: Language.of('en') });
