@@ -333,4 +333,31 @@ describe('meeting transfer', () => {
     const result = parseMeeting(text);
     expect(result.ok ? 'ok' : result.error.reason).toBe(reason);
   });
+
+  it.each([
+    ['unparseable text', '{nope', 'File is not valid JSON'],
+    ['a future version', withField('version', 2), 'Unsupported meeting file version'],
+    ['a JSON array', '[]', 'File is not a Mintza meeting file'],
+    [
+      'another Mintza format',
+      withField('format', 'mintza-templates'),
+      'File is not a Mintza meeting file',
+    ],
+    ['a blank title', withField('title', ' '), 'File is not a Mintza meeting file'],
+  ])('tells %s apart by its message', (_name, text, message) => {
+    const result = parseMeeting(text);
+    expect(result.ok ? 'ok' : result.error.message).toBe(message);
+  });
+
+  it.each([
+    ['tags that are not a list', withField('tags', 'sprint'), 'Expected a list'],
+    [
+      'a template definition that is not usable',
+      withField('templateDefinition', { id: 'x' }),
+      'Invalid template definition',
+    ],
+  ])('keeps the cause of %s', (_name, text, cause) => {
+    const result = parseMeeting(text);
+    expect(result.ok ? 'ok' : (result.error.cause as Error).message).toBe(cause);
+  });
 });

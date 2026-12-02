@@ -13,11 +13,12 @@ import {
   TRANSCRIPTION_PROVIDERS,
   type TranscriptionProviderName,
 } from '../../transcription/value-objects/TranscriptionProvider';
-import { AppError, type ErrorReason } from '../../../shared/errors/AppError';
-import { err, ok, type Result } from '../../../shared/result/Result';
+import type { AppError } from '../../../shared/errors/AppError';
+import { ok, type Result } from '../../../shared/result/Result';
 import type { Meeting, MeetingState } from '../entities/Meeting';
 import { MeetingId } from '../value-objects/MeetingId';
 import { Template, type TemplateDefinition } from '../value-objects/Template';
+import { importFailure } from './importFailure';
 import { sanitizeTemplate } from './TemplateSanitizer';
 
 const FORMAT = 'mintza-meeting';
@@ -69,19 +70,19 @@ export const parseMeeting = (text: string): Result<ImportedMeeting, AppError> =>
   try {
     json = JSON.parse(text);
   } catch (cause) {
-    return failure('import_not_json', 'File is not valid JSON', cause);
+    return importFailure('import_not_json', 'File is not valid JSON', cause);
   }
   if (!isObject(json)) return wrongFormat();
   if ('format' in json) {
     if (json['format'] !== FORMAT) return wrongFormat();
     if (json['version'] !== VERSION) {
-      return failure('import_unsupported_version', 'Unsupported meeting file version');
+      return importFailure('import_unsupported_version', 'Unsupported meeting file version');
     }
   }
   try {
     return ok(readMeeting('format' in json ? json : upgradeLegacy(json)));
   } catch (cause) {
-    return failure('import_not_meeting', 'File is not a Mintza meeting file', cause);
+    return importFailure('import_not_meeting', 'File is not a Mintza meeting file', cause);
   }
 };
 
@@ -190,6 +191,7 @@ const readSegment = (raw: unknown): TranscriptSegment => {
     endMs: number(o['endMs']),
     text: TranscriptText.of(text(o['text'])),
     provider: oneOf<TranscriptionProviderName>(o['provider'], TRANSCRIPTION_PROVIDERS),
+    // Stryker disable next-line ConditionalExpression: an undefined property reads the same as an absent one
     ...(confidence !== undefined ? { confidence } : {}),
   });
 };
@@ -208,6 +210,7 @@ const readSummaries = (raw: unknown): Map<SummaryKind, Summary> => {
         tokensIn: TokenCount.of(number(o['tokensIn'])),
         tokensOut: TokenCount.of(number(o['tokensOut'])),
         provider: oneOf<LLMProviderName>(o['provider'], LLM_PROVIDERS),
+        // Stryker disable next-line ConditionalExpression: an undefined property reads the same as an absent one
         ...(model !== undefined ? { model } : {}),
         generatedAt: date(o['generatedAt']),
       }),
@@ -285,7 +288,4 @@ const optional = <T>(v: unknown, read: (value: unknown) => T): T | undefined =>
   v === undefined || v === null ? undefined : read(v);
 
 const wrongFormat = (): Result<never, AppError> =>
-  failure('import_not_meeting', 'File is not a Mintza meeting file');
-
-const failure = (reason: ErrorReason, message: string, cause?: unknown): Result<never, AppError> =>
-  err(new AppError('CONFIG_INVALID', message, cause, [], reason));
+  importFailure('import_not_meeting', 'File is not a Mintza meeting file');

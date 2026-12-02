@@ -1,6 +1,7 @@
-import { AppError, type ErrorReason } from '../../../shared/errors/AppError';
-import { err, ok, type Result } from '../../../shared/result/Result';
+import type { AppError } from '../../../shared/errors/AppError';
+import { ok, type Result } from '../../../shared/result/Result';
 import type { TemplateDefinition } from '../value-objects/Template';
+import { importFailure } from './importFailure';
 import { sanitizeTemplate } from './TemplateSanitizer';
 
 const FORMAT = 'mintza-templates';
@@ -18,11 +19,12 @@ export const parseTemplates = (text: string): Result<TemplateDefinition[], AppEr
   try {
     json = JSON.parse(text);
   } catch (cause) {
-    return failure('import_not_json', 'File is not valid JSON', cause);
+    return importFailure('import_not_json', 'File is not valid JSON', cause);
   }
   const entries = entriesOf(json);
   if (!entries.ok) return entries;
-  if (entries.value.length === 0) return failure('import_empty', 'File holds no valid template');
+  if (entries.value.length === 0)
+    return importFailure('import_empty', 'File holds no valid template');
   const defs: TemplateDefinition[] = [];
   for (const entry of entries.value) {
     const def = sanitizeTemplate(entry);
@@ -42,7 +44,7 @@ const entriesOf = (json: unknown): Result<unknown[], AppError> => {
   if (!('format' in obj)) return ok([obj]);
   if (obj['format'] !== FORMAT || !Array.isArray(obj['templates'])) return wrongFormat();
   if (obj['version'] !== VERSION) {
-    return failure('import_unsupported_version', 'Unsupported template file version');
+    return importFailure('import_unsupported_version', 'Unsupported template file version');
   }
   return ok(obj['templates']);
 };
@@ -53,7 +55,4 @@ const withoutBuiltIn = ({
 }: TemplateDefinition): Omit<TemplateDefinition, 'builtIn'> => rest;
 
 const wrongFormat = (): Result<never, AppError> =>
-  failure('import_wrong_format', 'File is not a Mintza template file');
-
-const failure = (reason: ErrorReason, message: string, cause?: unknown): Result<never, AppError> =>
-  err(new AppError('CONFIG_INVALID', message, cause, [], reason));
+  importFailure('import_wrong_format', 'File is not a Mintza template file');
