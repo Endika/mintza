@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Language } from '../../../src/domain/language/value-objects/Language';
 import { Template } from '../../../src/domain/meeting/value-objects/Template';
+import type { SummarizationRequest } from '../../../src/domain/summary/ports/SummarizationPort';
 import { TranscriptText } from '../../../src/domain/transcription/value-objects/TranscriptText';
 import { ClaudeClient } from '../../../src/infrastructure/llm/ClaudeClient';
 import { ClaudeSummarizationAdapter } from '../../../src/infrastructure/llm/ClaudeSummarizationAdapter';
@@ -12,12 +13,12 @@ import { CannedHttp } from '../../fakes/CannedHttp';
 import { FakeSummarizationPort } from '../../fakes/FakeSummarizationPort';
 
 const key = (): string => 'test-key';
-const request = {
-  kind: 'decisions' as const,
+const request = (): SummarizationRequest => ({
+  kind: 'decisions',
   transcript: TranscriptText.of('We agreed to ship on Monday.'),
   template: Template.work(),
   language: Language.of('en'),
-};
+});
 const answer = {
   model: 'claude-sonnet-5-5',
   stop_reason: 'end_turn',
@@ -30,7 +31,7 @@ const sentBody = (http: CannedHttp): Record<string, unknown> =>
 
 const summarise = async (body: unknown): Promise<CannedHttp> => {
   const http = CannedHttp.of(body);
-  await new ClaudeSummarizationAdapter(new ClaudeClient(http, key)).summarize(request);
+  await new ClaudeSummarizationAdapter(new ClaudeClient(http, key)).summarize(request());
   return http;
 };
 
@@ -38,7 +39,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
   it('asks for claude-sonnet-5-5 and stamps the summary with it', async () => {
     const http = CannedHttp.of(answer);
     const result = await new ClaudeSummarizationAdapter(new ClaudeClient(http, key)).summarize(
-      request,
+      request(),
     );
     if (!result.ok) throw new Error('expected a summary');
     expect(sentBody(http).model).toBe('claude-sonnet-5-5');
@@ -130,7 +131,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
         { name: 'Claude', port: claude },
         { name: 'OpenAI', port: next },
       ]);
-      const result = await chain.summarize(request);
+      const result = await chain.summarize(request());
       expect(result.ok && result.value.provider).toBe('openai');
       expect(next.calls).toHaveLength(1);
     },
@@ -145,7 +146,7 @@ describe('Claude summaries on Sonnet 5.5', () => {
       { name: 'Claude', port: refusing() },
       { name: 'Claude again', port: refusing() },
     ]);
-    const result = await chain.summarize(request);
+    const result = await chain.summarize(request());
     if (result.ok) throw new Error('expected the chain to fail');
     expect(result.error.attempts.map((a) => [a.provider, a.reason])).toEqual([
       ['Claude', 'refused'],
