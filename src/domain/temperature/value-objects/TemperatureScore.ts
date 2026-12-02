@@ -20,8 +20,4 @@ export class TemperatureScore {
     if (v < 80) return 'positive';
     return 'very_positive';
   }
-
-  equals(other: TemperatureScore): boolean {
-    return this.value === other.value;
-  }
 }

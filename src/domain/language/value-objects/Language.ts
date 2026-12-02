@@ -26,8 +26,4 @@ export class Language {
   equals(other: Language): boolean {
     return this.code === other.code;
   }
-
-  toString(): string {
-    return this.code;
-  }
 }

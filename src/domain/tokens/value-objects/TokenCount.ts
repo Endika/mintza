@@ -21,8 +21,4 @@ export class TokenCount {
   add(other: TokenCount): TokenCount {
     return new TokenCount(this.value + other.value);
   }
-
-  equals(other: TokenCount): boolean {
-    return this.value === other.value;
-  }
 }

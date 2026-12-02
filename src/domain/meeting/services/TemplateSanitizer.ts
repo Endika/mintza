@@ -21,6 +21,7 @@ export const sanitizeTemplate = (raw: unknown): TemplateDefinition | null =>
   isRawTemplate(raw) ? fromRaw(raw) : null;
 
 const isRawTemplate = (raw: unknown): raw is RawTemplate => {
+  // Stryker disable next-line ConditionalExpression: a primitive has no fields, so the checks below reject it anyway
   if (typeof raw !== 'object' || raw === null) return false;
   const obj = raw as Record<string, unknown>;
   return (
@@ -34,6 +35,7 @@ const isRawTemplate = (raw: unknown): raw is RawTemplate => {
 };
 
 const isKind = (value: unknown): value is SummaryKind =>
+  // Stryker disable next-line ConditionalExpression: isSummaryKind rejects a non-string anyway; the guard is for the types
   typeof value === 'string' && isSummaryKind(value);
 
 const fromRaw = (p: RawTemplate): TemplateDefinition => {

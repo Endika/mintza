@@ -23,8 +23,4 @@ export class TranscriptText {
     if (other.isEmpty()) return this;
     return new TranscriptText(`${this.value}${separator}${other.value}`);
   }
-
-  equals(other: TranscriptText): boolean {
-    return this.value === other.value;
-  }
 }

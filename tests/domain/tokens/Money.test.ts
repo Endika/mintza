@@ -17,5 +17,6 @@ describe('Money', () => {
 
   it('treats equal amounts as equal', () => {
     expect(Money.fromUsd(0.05).equals(Money.fromUsd(0.05))).toBe(true);
+    expect(Money.fromUsd(0.05).equals(Money.fromUsd(0.06))).toBe(false);
   });
 });
