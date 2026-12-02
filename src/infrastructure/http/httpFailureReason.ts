@@ -35,14 +35,14 @@ const googleErrorMarkers = (body: string): ReadonlySet<unknown> => markersOf(par
 const parseBody = (body: string): GoogleErrorBody | null => {
   try {
     return JSON.parse(body) as GoogleErrorBody | null;
-    // Stryker disable next-line BlockStatement: an empty catch returns undefined, which reads like null
   } catch {
     return null;
   }
 };
 
 const markersOf = (parsed: GoogleErrorBody | null): ReadonlySet<unknown> => {
-  const error = parsed?.error;
+  if (parsed === null) return new Set();
+  const error = parsed.error;
   return new Set([error?.status, ...reasonsOf(error?.details), ...reasonsOf(error?.errors)]);
 };
 
