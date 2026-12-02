@@ -8,14 +8,18 @@ describe('SummaryPromptBuilder', () => {
   const builder = new SummaryPromptBuilder();
   const transcript = TranscriptText.of('Sample transcript content.');
 
-  it('asks the LLM to reply in the requested language', () => {
+  it.each([
+    ['es', 'Spanish'],
+    ['en', 'English'],
+    ['eu', 'Basque (Euskara)'],
+  ] as const)('asks the LLM to reply in %s', (code, name) => {
     const prompt = builder.build({
       kind: 'bullet_points',
       template: Template.work(),
-      language: Language.of('es'),
+      language: Language.of(code),
       transcript,
     });
-    expect(prompt.system).toMatch(/Spanish/);
+    expect(prompt.system).toContain(`Reply strictly in ${name}.`);
   });
 
   it('embeds the template name into the system prompt', () => {

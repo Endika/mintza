@@ -29,6 +29,6 @@ const toNode = (raw: RawNode, depth: number): MindMapNode => {
 };
 
 const stripMarkdownFences = (raw: string): string => {
-  const match = /^```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(raw.trim());
+  const match = /^```(?:json)?([\s\S]*?)```$/i.exec(raw.trim());
   return match?.[1] ?? raw;
 };
