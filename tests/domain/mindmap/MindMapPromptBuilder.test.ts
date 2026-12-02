@@ -11,7 +11,7 @@ describe('MindMapPromptBuilder', () => {
   it.each([
     ['es', 'Spanish'],
     ['en', 'English'],
-    ['eu', 'Basque'],
+    ['eu', 'Basque (Euskara)'],
   ] as const)('asks for labels in the language %s', (code, name) => {
     const prompt = builder.build({
       template: Template.work(),
