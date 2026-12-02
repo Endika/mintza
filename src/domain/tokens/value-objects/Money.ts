@@ -25,8 +25,4 @@ export class Money {
   format(decimals: number = 4): string {
     return `$${this.toUsd().toFixed(decimals)}`;
   }
-
-  equals(other: Money): boolean {
-    return this.microUsd === other.microUsd;
-  }
 }
