@@ -39,5 +39,5 @@
 
     "types": ["node", "vite/client", "vitest/globals"]
   },
-  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
 }
