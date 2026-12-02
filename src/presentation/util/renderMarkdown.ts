@@ -16,57 +16,45 @@ export interface RenderMarkdownOptions {
   readonly headingOffset?: number;
 }
 
+const isBlockStart = (line: string): boolean =>
+  line.trim() === '' || HEADING_RE.test(line) || BULLET_RE.test(line) || ORDERED_RE.test(line);
+
+/** Takes the lines from the front of the queue for as long as they match. */
+const takeWhile = (pending: string[], matches: (line: string) => boolean): string[] => {
+  const taken: string[] = [];
+  for (let next = pending.at(-1); next !== undefined && matches(next); next = pending.at(-1)) {
+    taken.push(next);
+    pending.pop();
+  }
+  return taken;
+};
+
+const renderList = (tag: 'ul' | 'ol', lines: readonly string[], marker: RegExp): string =>
+  `<${tag}>${lines.map((l) => `<li>${renderInline(l.replace(marker, ''))}</li>`).join('')}</${tag}>`;
+
+const renderBlock = (line: string, pending: string[], offset: number): string => {
+  if (line.trim() === '') return '';
+  const heading = HEADING_RE.exec(line) as [string, string, string] | null;
+  if (heading) {
+    const level = Math.min(6, heading[1].length + offset);
+    return `<h${level}>${renderInline(heading[2])}</h${level}>`;
+  }
+  if (BULLET_RE.test(line)) {
+    return renderList('ul', [line, ...takeWhile(pending, (l) => BULLET_RE.test(l))], BULLET_RE);
+  }
+  if (ORDERED_RE.test(line)) {
+    return renderList('ol', [line, ...takeWhile(pending, (l) => ORDERED_RE.test(l))], ORDERED_RE);
+  }
+  const paragraph = [line, ...takeWhile(pending, (l) => !isBlockStart(l))];
+  return `<p>${paragraph.map(renderInline).join('<br/>')}</p>`;
+};
+
 export const renderMarkdown = (markdown: string, opts: RenderMarkdownOptions = {}): string => {
   const offset = opts.headingOffset ?? 0;
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-  const out: string[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i] ?? '';
-    if (line.trim() === '') {
-      i += 1;
-      continue;
-    }
-    const heading = HEADING_RE.exec(line);
-    if (heading) {
-      const level = Math.min(6, (heading[1]?.length ?? 1) + offset);
-      out.push(`<h${level}>${renderInline(heading[2] ?? '')}</h${level}>`);
-      i += 1;
-      continue;
-    }
-    if (BULLET_RE.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && BULLET_RE.test(lines[i] ?? '')) {
-        items.push((lines[i] ?? '').replace(BULLET_RE, ''));
-        i += 1;
-      }
-      out.push(`<ul>${items.map((it) => `<li>${renderInline(it)}</li>`).join('')}</ul>`);
-      continue;
-    }
-    if (ORDERED_RE.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && ORDERED_RE.test(lines[i] ?? '')) {
-        items.push((lines[i] ?? '').replace(ORDERED_RE, ''));
-        i += 1;
-      }
-      out.push(`<ol>${items.map((it) => `<li>${renderInline(it)}</li>`).join('')}</ol>`);
-      continue;
-    }
-    const paragraph: string[] = [];
-    while (i < lines.length) {
-      const current = lines[i] ?? '';
-      if (
-        current.trim() === '' ||
-        HEADING_RE.test(current) ||
-        BULLET_RE.test(current) ||
-        ORDERED_RE.test(current)
-      ) {
-        break;
-      }
-      paragraph.push(current);
-      i += 1;
-    }
-    out.push(`<p>${paragraph.map(renderInline).join('<br/>')}</p>`);
+  const pending = markdown.replace(/\r\n/g, '\n').split('\n').reverse();
+  const blocks: string[] = [];
+  for (let line = pending.pop(); line !== undefined; line = pending.pop()) {
+    blocks.push(renderBlock(line, pending, offset));
   }
-  return out.join('');
+  return blocks.join('');
 };
