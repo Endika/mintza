@@ -3,7 +3,7 @@ import type { Meeting } from '../../domain/meeting/entities/Meeting';
 import { AppError } from '../../shared/errors/AppError';
 import { err, ok, type Result } from '../../shared/result/Result';
 
-export const STOP_TIMEOUT_MS = 5_000;
+const STOP_TIMEOUT_MS = 5_000;
 
 export interface StopRecordingInput {
   readonly meeting: Meeting;

@@ -7,7 +7,7 @@ import { CostCalculator } from './CostCalculator';
 import { llmPricingFor } from './Pricing';
 
 /** Summaries that ran on one recorded model; a summary without one is grouped under its provider. */
-export interface LlmCostGroup {
+interface LlmCostGroup {
   readonly provider: LLMProviderName;
   readonly model?: string;
   readonly kinds: readonly SummaryKind[];
