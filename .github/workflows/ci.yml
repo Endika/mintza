@@ -2,8 +2,6 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
-  workflow_call: {}
 
 permissions:
   contents: read
@@ -13,49 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Format
-        run: npm run format:check
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type-check
-        run: npm run type:check
-
-      - name: Test
-        run: npm run test:run
-
-      - name: Mutation targets
-        id: targets
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: origin/${{ github.base_ref }}
-        run: echo "files=$(scripts/mutation-targets.sh "$BASE")" >> "$GITHUB_OUTPUT"
-
-      - name: Mutation test the changed logic
-        if: steps.targets.outputs.files != ''
-        timeout-minutes: 75
-        env:
-          FILES: ${{ steps.targets.outputs.files }}
-        run: |
-          npm i --no-save @stryker-mutator/core@10.1.1 @stryker-mutator/vitest-runner@10.1.1
-          npx stryker run --mutate "$FILES"
-
-      - name: Build
-        run: npm run build
+  ci:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Endika/.github/.github/workflows/web-ci.yml@v1
+    with:
+      mutation-timeout: 75
