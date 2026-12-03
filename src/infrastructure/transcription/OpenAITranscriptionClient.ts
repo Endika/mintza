@@ -7,7 +7,7 @@ import { providerError } from '../providerError';
 const TRANSCRIPTIONS_URL = 'https://api.openai.com/v1/audio/transcriptions';
 const TRANSCRIPTION_MODEL = 'gpt-transcribe';
 
-export type TranscriptionUsage =
+type TranscriptionUsage =
   | {
       readonly type: 'tokens';
       readonly input_tokens: number;

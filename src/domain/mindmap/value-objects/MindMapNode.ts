@@ -1,8 +1,3 @@
-export interface MindMapNodeProps {
-  readonly label: string;
-  readonly children: readonly MindMapNode[];
-}
-
 export class MindMapNode {
   constructor(
     public readonly label: string,

@@ -34,7 +34,7 @@ export const googleSpeechKey = (keys: ApiKeys): string | undefined => {
   return google?.startsWith('AQ.') ? undefined : google;
 };
 
-export const transcriptionKey = (step: TranscriptionStep, keys: ApiKeys): string | undefined => {
+const transcriptionKey = (step: TranscriptionStep, keys: ApiKeys): string | undefined => {
   switch (step) {
     case 'gpt-transcribe':
       return present(keys.openai);
@@ -45,7 +45,7 @@ export const transcriptionKey = (step: TranscriptionStep, keys: ApiKeys): string
   }
 };
 
-export const summaryKey = (step: SummaryStep, keys: ApiKeys): string | undefined => {
+const summaryKey = (step: SummaryStep, keys: ApiKeys): string | undefined => {
   switch (step) {
     case 'openai':
     case 'openai-reasoning':
@@ -57,7 +57,7 @@ export const summaryKey = (step: SummaryStep, keys: ApiKeys): string | undefined
   }
 };
 
-export const firstUsableProvider = <Step>(
+const firstUsableProvider = <Step>(
   chain: readonly Step[],
   hasKey: (step: Step) => boolean,
 ): Step | undefined => chain.find(hasKey);

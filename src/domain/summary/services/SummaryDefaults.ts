@@ -1,6 +1,6 @@
 import type { SummaryKind } from '../value-objects/SummaryKind';
 
-export const DEFAULT_INSTRUCTIONS: Record<SummaryKind, string> = {
+const DEFAULT_INSTRUCTIONS: Record<SummaryKind, string> = {
   bullet_points:
     'Extract the key points as concise bullets (5 to 10). No introduction. Start directly with the bullets.',
   action_items:
