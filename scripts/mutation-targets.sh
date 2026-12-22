@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Comma-separated logic files a PR must leave without surviving mutants: every changed
-# source file plus every source a changed test imports. The entry point and bootstrap, the
+# source file plus the source each changed test is named after, or every source it imports
+# when none shares its name. The entry point and bootstrap, the
 # pages and components that build DOM, the router, the browser adapters (recorder, wake
 # lock), interfaces, the translation table and constants stay out.
 set -euo pipefail
@@ -9,6 +10,14 @@ base="$1"
 resolve() {
   local p="$1"
   for c in "$p" "$p.ts" "$p/index.ts"; do [ -f "$c" ] && { echo "$c"; return; }; done
+}
+
+# ConfigStore.wakeLock.test.ts is named after ConfigStore.ts.
+own_source() {
+  local name sources
+  name="$(basename "$1")"
+  sources="$(cat)"
+  grep -E "(^|/)${name%%.*}\.ts$" <<<"$sources" || echo "$sources"
 }
 
 # A deleted test counts too, through the imports it had on the base branch.
@@ -23,7 +32,8 @@ git diff --name-only --find-renames --diff-filter=AMD "$base"...HEAD -- src test
             case "$spec" in
               .*) resolve "$(realpath -m --relative-to=. "$(dirname "$f")/$spec")" ;;
             esac
-          done
+          done |
+          own_source "$f"
         ;;
       *) [ -f "$f" ] && echo "$f" ;;
     esac
