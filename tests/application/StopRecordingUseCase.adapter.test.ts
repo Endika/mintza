@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StopRecordingUseCase } from '../../src/application/use-cases/StopRecordingUseCase';
 import { Language } from '../../src/domain/language/value-objects/Language';

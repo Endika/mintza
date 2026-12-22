@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultMeetingTitle } from '../../src/domain/meeting/entities/Meeting';
 import { PdfExporter } from '../../src/infrastructure/export/PdfExporter';

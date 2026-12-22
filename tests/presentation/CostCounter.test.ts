@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { Language } from '../../src/domain/language/value-objects/Language';
 import { Meeting } from '../../src/domain/meeting/entities/Meeting';

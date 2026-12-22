@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { ExportMenu } from '../../src/presentation/components/ExportMenu';
 import { Translator } from '../../src/presentation/i18n/Translator';
