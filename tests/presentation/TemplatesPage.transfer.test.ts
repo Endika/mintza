@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DeleteTemplateUseCase } from '../../src/application/use-cases/DeleteTemplateUseCase';
 import { ExportTemplateUseCase } from '../../src/application/use-cases/ExportTemplateUseCase';

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { FinalizeMeetingUseCase } from '../../src/application/use-cases/FinalizeMeetingUseCase';
 import { GenerateMindMapUseCase } from '../../src/application/use-cases/GenerateMindMapUseCase';

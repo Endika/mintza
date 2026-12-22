@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { renderMarkdown } from '../../src/presentation/util/renderMarkdown';
 

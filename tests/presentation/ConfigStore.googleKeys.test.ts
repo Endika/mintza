@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../../src/domain/meeting/ports/ConfigRepository';
 import { LocalStorageConfigRepository } from '../../src/infrastructure/persistence/LocalStorageConfigRepository';

@@ -21,7 +21,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'happy-dom',
+    // A test that needs the DOM asks for it with a `@vitest-environment happy-dom` comment.
+    environment: 'node',
     include: ['tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',

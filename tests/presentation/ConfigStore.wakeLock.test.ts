@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { FakeConfigRepo } from '../fakes/FakeConfigRepo';
 import { ConfigStore } from '../../src/presentation/state/ConfigStore';

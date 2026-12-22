@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Language } from '../../../src/domain/language/value-objects/Language';
 import type { HttpClient } from '../../../src/infrastructure/http/HttpClient';
