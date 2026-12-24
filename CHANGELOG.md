@@ -5,6 +5,13 @@
 
 * **recording:** preserve final chunk, render markdown summaries, show mic level ([de00ac2](https://github.com/Endika/mintza/commit/de00ac25cee3ed177625fd2da801697514272c50))
 
+## [1.26.3](https://github.com/Endika/mintza/compare/v1.26.2...v1.26.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** bump ws to clear its memory exhaustion advisory ([43e40ee](https://github.com/Endika/mintza/commit/43e40eece5ad5b163065283752ead2a65816eec1))
+
 ## [1.26.2](https://github.com/Endika/mintza/compare/v1.26.1...v1.26.2) (2026-12-02)
 
 
