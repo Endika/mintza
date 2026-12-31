@@ -5,6 +5,13 @@
 
 * **recording:** preserve final chunk, render markdown summaries, show mic level ([de00ac2](https://github.com/Endika/mintza/commit/de00ac25cee3ed177625fd2da801697514272c50))
 
+## [1.26.4](https://github.com/Endika/mintza/compare/v1.26.3...v1.26.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump dev dependencies to clear security advisories ([496a03d](https://github.com/Endika/mintza/commit/496a03d346142e47cba9fc9fb6c6c4e928e97e4e))
+
 ## [1.26.3](https://github.com/Endika/mintza/compare/v1.26.2...v1.26.3) (2026-12-24)
 
 
